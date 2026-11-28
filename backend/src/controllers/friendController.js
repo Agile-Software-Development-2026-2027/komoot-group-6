@@ -3,6 +3,14 @@ import { supabaseAsUser } from '../config/supabase.js';
 const FRIENDSHIP_COLUMNS =
   'id, requester_id, addressee_id, status, created_at, updated_at';
 
+// Pending requests also bring the name of the two users, read from their profiles
+// through the foreign keys (requester_id and addressee_id point to profiles.id):
+// the notifications can show "Mario Rossi wants to be your friend" without other requests.
+const REQUEST_COLUMNS =
+  `${FRIENDSHIP_COLUMNS}, ` +
+  'requester:requester_id(username, display_name), ' +
+  'addressee:addressee_id(username, display_name)';
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -107,7 +115,7 @@ export async function getFriendRequests(req, res) {
 
   const { data, error } = await supabaseAsUser(req.token)
     .from('friendships')
-    .select(FRIENDSHIP_COLUMNS)
+    .select(REQUEST_COLUMNS)
     .eq('status', 'pending')
     .or(`requester_id.eq.${userId},addressee_id.eq.${userId}`)
     .order('created_at', { ascending: false });
