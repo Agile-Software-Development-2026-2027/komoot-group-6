@@ -8,6 +8,7 @@ import TrailStartsLayer from '../components/MapView/TrailStartsLayer.jsx';
 import NearbyPanel from '../components/NearbyPanel/NearbyPanel.jsx';
 import ProfileSearchDialog from '../components/ProfileSearch/ProfileSearchDialog.jsx';
 import LeaderboardDialog from '../components/Leaderboard/LeaderboardDialog.jsx';
+import FriendRequestsButton from '../components/Notifications/FriendRequestsButton.jsx';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/useAuth.js';
@@ -188,6 +189,14 @@ export default function HomePage() {
       <Link to="/profile" className="home-profile" aria-label="Profile">
         <Avatar name={name} />
       </Link>
+      {/* Bell with the friend requests received, to the left of the profile icon */}
+      <div className="home-notifications">
+        <FriendRequestsButton
+          isOpen={openPanel === 'notifications'}
+          onToggle={() => togglePanel('notifications')}
+          onClose={closePanel}
+        />
+      </div>
       <section className="home-map" aria-label="Map">
         <MapView>
           <TrailsInView onLoad={setTrails} />

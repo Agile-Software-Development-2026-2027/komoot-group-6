@@ -37,6 +37,7 @@ vi.mock('../components/MapView/TrackPopup.jsx', () => ({
   default: ({ trail, onClose }) => trail ? <button onClick={onClose}>Close selected trail</button> : null,
 }));
 vi.mock('../components/NearbyPanel/NearbyPanel.jsx', () => ({ default: () => null }));
+vi.mock('../components/Notifications/FriendRequestsButton.jsx', () => ({ default: () => null }));
 const authFetch = vi.fn();
 vi.mock('../context/useAuth.js', () => ({ useAuth: () => ({ user: { username: 'mario.rossi' }, authFetch }) }));
 vi.mock('react-router-dom', () => ({

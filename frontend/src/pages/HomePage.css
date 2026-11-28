@@ -23,6 +23,13 @@
   box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
   transition: transform 0.2s;
 }
+/* Notifications bell: same row as the profile icon, on its left (46px icon + 10px gap) */
+.home-notifications {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + 46px + 10px);
+  z-index: 6;
+}
 
 .home-profile .avatar {
   width: 46px;

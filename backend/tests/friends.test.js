@@ -336,6 +336,29 @@ describe('GET /api/friends/requests', () => {
       outgoing: [],
     });
   });
+   it('returns the name of the user who sent the request', async () => {
+    authenticateAs(USER_B);
+
+    const withProfiles = {
+      ...pendingFriendship,
+      requester: { username: 'mario', display_name: 'Mario Rossi' },
+      addressee: { username: 'aurora', display_name: null },
+    };
+    dataFetch.mockResolvedValueOnce(Response.json([withProfiles]));
+
+    const res = await api('get', '/requests');
+
+    expect(res.status).toBe(200);
+    expect(res.body.incoming[0].requester).toEqual({
+      username: 'mario',
+      display_name: 'Mario Rossi',
+    });
+
+    // The profiles are read in the same query, through the two foreign keys
+    const select = new URL(dataFetch.mock.calls[0][0]).searchParams.get('select');
+    expect(select).toContain('requester:requester_id(username,display_name)');
+    expect(select).toContain('addressee:addressee_id(username,display_name)');
+  });
 });
 
 
