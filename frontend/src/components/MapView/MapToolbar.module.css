@@ -10,6 +10,7 @@
 }
 
 .button {
+  position: relative; /* the badge is placed on its top-right edge */
   display: grid;
   place-items: center;
   width: 46px;

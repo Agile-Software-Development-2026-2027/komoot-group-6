@@ -24,6 +24,7 @@ Run the files in the **SQL Editor** of Supabase, one at a time, in this order:
 | 13 | `leaderboards.sql` | trail leaderboard (`get_trail_leaderboard`) and global leaderboard (`get_global_leaderboard`) |
 | 14 | `levels.sql` | the levels (`levels` table) and the trigger that saves the level of each user in `profiles.level` |
 | 15 | `trail_uploads.sql` | GPX duplicate check on import and publication |
+| 16 | `public_profile_page.sql` | `get_public_profile_completed`: public trails completed by a public profile (public profile page) |
 
 ## Good to know
 
@@ -52,6 +53,7 @@ uploads in the app.
 3. `saved_trails.sql`, `completed_trails.sql`, `checkpoints.sql`, `trail_likes.sql`,
    `trail_comments.sql` and `leaderboards.sql`
 4. `trail_uploads.sql`
+5. `public_profile_page.sql` if public profile pages are in use
 
 Existing trails start as public. New GPX uploads use the signed-in user's id
 as their `created_by` and choose visibility in the form. GeoJSON preserves

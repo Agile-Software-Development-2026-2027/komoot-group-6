@@ -2,14 +2,13 @@ import { useEffect, useState } from 'react';
 import { CAI_TO_DIFFICULTY, getCompletedTrails, getSavedTrails, getTrail } from '../services/trailsService.js';
 
 // The profile lists contain only the trail ids: here the details of each one are loaded.
-// Keep entries for trails that became private so the user's activity does not disappear.
-async function resolveTrails(entries, dateKey, authFetch) {
+export async function resolveTrails(entries, dateKey, { authFetch, keepUnavailable = false } = {}) {
   const results = await Promise.allSettled(entries.map((entry) => getTrail(entry.trail_id, authFetch)));
   return results.flatMap((result, index) => {
     const id = entries[index].trail_id;
     const date = entries[index][dateKey];
     if (result.status === 'rejected') {
-      return result.reason?.status === 404 ? [{ id, date, unavailable: true }] : [];
+      return keepUnavailable && result.reason?.status === 404 ? [{ id, date, unavailable: true }] : [];
     }
     const props = result.value?.properties ?? {};
     return [{
@@ -35,9 +34,11 @@ export function useProfileTrails(authFetch) {
   useEffect(() => {
     let active = true;
 
+    // Keep the user's history when a previously accessible trail becomes private.
+    const options = { authFetch, keepUnavailable: true };
     Promise.all([
-      getSavedTrails(authFetch).then((list) => resolveTrails(list, 'created_at', authFetch)),
-      getCompletedTrails(authFetch).then((list) => resolveTrails(list, 'completed_at', authFetch)),
+      getSavedTrails(authFetch).then((list) => resolveTrails(list, 'created_at', options)),
+      getCompletedTrails(authFetch).then((list) => resolveTrails(list, 'completed_at', options)),
     ])
       .then(([saved, completed]) => {
         if (active) setState({ saved, completed, loading: false, error: false });

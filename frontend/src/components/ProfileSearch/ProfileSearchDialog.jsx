@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth.js';
 import { searchPublicProfiles } from '../../services/profileService.js';
 import Avatar from '../Avatar.jsx';
 import { CloseIcon, SearchIcon } from '../NearbyPanel/icons.jsx';
 import { ChevronRightIcon } from '../TrailPage/icons.jsx';
 import styles from './ProfileSearchDialog.module.css';
-
+import FriendButton from '../Friends/FriendButton.jsx';
 const SEARCH_DEBOUNCE_MS = 250;
 const EMPTY_RESULTS = { profiles: [], nextCursor: null, loading: false, failed: false };
 
@@ -17,7 +18,10 @@ function ProfileResult({ profile }) {
       <Avatar name={name} size="sm" />
       <span className={styles.identity}>
         <span className={styles.profileName}>
-          <strong>{name}</strong>
+          {/* The name opens the public profile page */}
+          <Link to={`/users/${encodeURIComponent(profile.username)}`} className={styles.profileLink}>
+            <strong>{name}</strong>
+          </Link>
           {profile.isMine && <span className={styles.youBadge}>You</span>}
         </span>
         <span>@{profile.username}</span>
@@ -46,6 +50,9 @@ function ProfileResult({ profile }) {
       ) : (
         <div className={styles.row}>{row}</div>
       )}
+      {!profile.isMine && profile.id && (
+  <FriendButton userId={profile.id} />
+)}
     </li>
   );
 }

@@ -11,7 +11,7 @@ export default function MapToolbar({ children }) {
 }
 
 // One button of the toolbar: highlighted while its panel is open
-export function ToolbarButton({ label, icon, isActive, popup, onClick }) {
+export function ToolbarButton({ label, icon, isActive, popup, onClick,badge }) {
   return (
     <button
       type="button"
@@ -23,6 +23,7 @@ export function ToolbarButton({ label, icon, isActive, popup, onClick }) {
       onClick={onClick}
     >
       {icon}
+      {badge && <span className={styles.badge} aria-hidden="true">{badge}</span>}
     </button>
   );
 }

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Marker, useMap } from 'react-map-gl/maplibre';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMap } from 'react-map-gl/maplibre';
 import MapView from '../components/MapView/MapView.jsx';
 import MapToolbar, { ToolbarButton } from '../components/MapView/MapToolbar.jsx';
 import TrackLayer from '../components/MapView/TrackLayer.jsx';
@@ -9,11 +9,11 @@ import NearbyPanel from '../components/NearbyPanel/NearbyPanel.jsx';
 import ProfileSearchDialog from '../components/ProfileSearch/ProfileSearchDialog.jsx';
 import LeaderboardDialog from '../components/Leaderboard/LeaderboardDialog.jsx';
 import GpxUploadDialog from '../components/GpxUpload/GpxUploadDialog.jsx';
+import FriendRequestsButton from '../components/Notifications/FriendRequestsButton.jsx';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/useAuth.js';
-import ElevationProfile from '../components/ElevationChart/ElevationChart.jsx';
-import { CloseIcon, PlusIcon, SearchIcon, TrailsIcon, TrophyIcon } from '../components/NearbyPanel/icons.jsx';
+import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon } from '../components/NearbyPanel/icons.jsx';
 import {
   BOUNDS_DEBOUNCE_MS,
   FIT_TRACK_DURATION_MS,
@@ -21,9 +21,7 @@ import {
 } from '../config/map.config.js';
 import { useLayerEvents } from '../map/useLayerEvents.js';
 import { getTrail, getTrailsInBounds } from '../services/trailsService.js';
-import { buildElevationProfile } from '../utils/trailStats.js';
 import './HomePage.css';
-import { ELEVATION_CHART_LINE_COLOR } from '../config/theme.js';
 
 // Keeps the trails of the visible area up to date: it asks for them at start and after every map move.
 // It must be placed inside <MapView> so it can use useMap().
@@ -105,7 +103,7 @@ function TrailClick({ onSelect }) {
   return null;
 }
 
-// Map fullscreen view with toolbar, nearby trails panel and elevation profile chart.
+// Fullscreen map with trail selection and toolbar panels.
 // Components that draw on the map (trails, panels, popups)
 // are added as children of <MapView>.
 export default function HomePage() {
@@ -121,12 +119,8 @@ export default function HomePage() {
   // The popup opens when the map has finished framing the route
   const [popupOpen, setPopupOpen] = useState(false);
   const selectedIdRef = useRef(null);
-  const [hoveredPoint, setHoveredPoint] = useState(null);
-  const elevationData = useMemo(() => buildElevationProfile(route), [route]);
-    // Panel opened from the map toolbar: only one at a time (null = none)
+  // Only one panel can be open at a time (null = none).
   const [openPanel, setOpenPanel] = useState(null);
-  // The user can hide the elevation chart; it comes back when another trail is selected
-  const [elevationOpen, setElevationOpen] = useState(true);
 
   const selectTrail = useCallback(
     (properties, start) => {
@@ -136,8 +130,6 @@ export default function HomePage() {
       selectedIdRef.current = id;
       setSelected({ id, lngLat, properties });
       setRoute(null);
-      setHoveredPoint(null);
-      setElevationOpen(true);
       setPopupOpen(false);
 
       getTrail(id, authFetch, { includeCover: true })
@@ -161,24 +153,17 @@ export default function HomePage() {
     selectedIdRef.current = null;
     setSelected(null);
     setRoute(null);
-    setHoveredPoint(null);
     setPopupOpen(false);
   }, []);
 
   const handleFitted = useCallback(() => setPopupOpen(true), []);
-  
+
   // A second click on the same button closes its panel
   const togglePanel = useCallback(
     (name) => setOpenPanel((current) => (current === name ? null : name)),
     []
   );
   const closePanel = useCallback(() => setOpenPanel(null), []);
-
-  // Closing the chart also removes its marker from the map
-  const hideElevation = useCallback(() => {
-    setElevationOpen(false);
-    setHoveredPoint(null);
-  }, []);
 
   return (
     <main className="home">
@@ -187,21 +172,20 @@ export default function HomePage() {
       <Link to="/profile" className="home-profile" aria-label="Profile">
         <Avatar name={name} />
       </Link>
+      {/* Bell with the friend requests received, to the left of the profile icon */}
+      <div className="home-notifications">
+        <FriendRequestsButton
+          isOpen={openPanel === 'notifications'}
+          onToggle={() => togglePanel('notifications')}
+          onClose={closePanel}
+        />
+      </div>
       <section className="home-map" aria-label="Map">
         <MapView>
           <TrailsInView onLoad={setTrails} revision={trailRevision} authFetch={authFetch} />
           <TrailStartsLayer data={trails} />
           {trails && <TrailClick onSelect={handleSelect} />}
           <TrackLayer data={route} />
-          {hoveredPoint && (
-            <Marker
-              longitude={hoveredPoint.coordinates[0]}
-              latitude={hoveredPoint.coordinates[1]}
-              anchor="center"
-              color={ELEVATION_CHART_LINE_COLOR}
-              style={{ pointerEvents: 'none' }}
-            />
-          )}
           <FitToTrack data={route} onDone={handleFitted} />
           <TrackPopup
             key={selected?.id}
@@ -268,33 +252,6 @@ export default function HomePage() {
           }}
         />
       )}
-      {route && (elevationOpen ? (
-        // Elevation chart floating over the bottom of the full-screen map
-        <div className="home-elevation">
-          <button
-            type="button"
-            className="home-elevation-close"
-            aria-label="Hide elevation profile"
-            onClick={hideElevation}
-          >
-            <CloseIcon />
-          </button>
-          <ElevationProfile
-            key={selected?.id}
-            data={elevationData}
-            onHover={setHoveredPoint}
-          />
-        </div>
-      ) : (
-        <button
-          type="button"
-          className="home-elevation-show"
-          aria-label="Show elevation profile"
-          onClick={() => setElevationOpen(true)}
-        >
-          Elevation profile
-        </button>
-      ))}
     </main>
   );
 }
