@@ -63,15 +63,3 @@ An upload matches an existing public route when at least 90% of the length of
 each route is within 25 metres of the other. The check uses the GPX geometry
 or the older PostGIS route. A trail with only a start point has no route length
 to compare. The same check runs when a private GPX trail is made public.
-
-### Trail covers
-
-All covers live in `backend/data/trail-covers/`. Catalogue filenames start
-with `catalog-` and new GPX covers are JPEGs up to 512 KiB. Supabase
-`trails.image_url` stores paths relative to `backend/data/`. The backend
-checks the trail's visibility before serving its cover.
-
-Commit the cover files to share them across checkouts. Repository readers can
-see both public and private cover files. The trail's visibility controls who
-can see the cover through the app. Visibility changes leave the file path in
-place.

@@ -30,6 +30,7 @@ const FEATURE = {
     lengthM: 14500,
     ascentM: 250,
     startPoint: [16.52, 39.24],
+    imageUrl: 'blob:trail-cover',
   },
 };
 
@@ -68,25 +69,21 @@ afterEach(() => {
 });
 
 describe('TrailShare', () => {
-  it('shares a trail without saying it was completed', async () => {
+  it('does not show the button if the user has not completed the trail', async () => {
     getCompletedTrails.mockResolvedValue([{ trail_id: 'another-trail', completed_at: '2026-10-01T09:00:00Z' }]);
     render(<TrailShare feature={FEATURE} durationMin={240} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Share trail' }));
-    const dialog = screen.getByRole('dialog', { name: 'Share trail' });
-    await within(dialog).findByRole('img');
+    await act(async () => {});
     expect(getCompletedTrails).toHaveBeenCalledWith(authFetch);
-    expect(within(dialog).getByText(/Check out "Anello del Lago Arvo"/)).toBeInTheDocument();
-    expect(within(dialog).queryByText(/I completed/)).not.toBeInTheDocument();
-    expect(createRecapImage).toHaveBeenCalledWith(expect.objectContaining({ kicker: 'Trail' }));
+    expect(screen.queryByRole('button', { name: /share/i })).not.toBeInTheDocument();
   });
 
-  it('offers the trail share if completion status cannot be loaded', async () => {
+  it('does not show the button if the completed trails cannot be loaded', async () => {
     getCompletedTrails.mockRejectedValue(new Error('Internal Server Error'));
     render(<TrailShare feature={FEATURE} durationMin={240} />);
 
     await act(async () => {});
-    expect(screen.getByRole('button', { name: 'Share trail' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /share/i })).not.toBeInTheDocument();
   });
 
   it('opens the window with the recap image, the text and the share links', async () => {
@@ -104,6 +101,7 @@ describe('TrailShare', () => {
         kicker: 'Completed · 6 Nov 2026',
         footer: 'Hiking · Intermediate (E)',
         geometry: FEATURE.geometry,
+        imageUrl: FEATURE.properties.imageUrl,
         stats: [
           { label: 'Distance', value: '14.5 km' },
           { label: 'Est. time', value: '4:00 h' },

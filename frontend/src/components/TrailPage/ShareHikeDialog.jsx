@@ -30,10 +30,10 @@ function footerText(trail) {
 }
 
 
-export default function ShareHikeDialog({ feature, durationMin, completed, completedAt, onClose }) {
+export default function ShareHikeDialog({ feature, durationMin, completedAt, onClose }) {
   const trail = feature.properties;
   const url = trailUrl(trail.id);
-  const text = shareText(trail, durationMin, completed);
+  const text = shareText(trail, durationMin);
   const links = shareLinks(text, url);
   const fileName = recapFileName(trail.name);
   // The system share sheet does not exist in every browser
@@ -53,7 +53,7 @@ export default function ShareHikeDialog({ feature, durationMin, completed, compl
 
     createRecapImage({
       name: trail.name,
-      kicker: completed ? (date ? `Completed · ${date}` : 'Completed hike') : 'Trail',
+      kicker: date ? `Completed · ${date}` : 'Completed hike',
       stats: recapStats(trail, durationMin),
       footer: footerText(trail),
       geometry: feature.geometry,
@@ -73,7 +73,7 @@ export default function ShareHikeDialog({ feature, durationMin, completed, compl
       // Frees the memory of the image when the window closes
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [feature, trail, durationMin, completed, completedAt]);
+  }, [feature, trail, durationMin, completedAt]);
 
   // While the window is open: focus on the close button, Escape closes, Tab stays in the window,
   // the page behind does not scroll
@@ -166,8 +166,8 @@ export default function ShareHikeDialog({ feature, durationMin, completed, compl
         </div>
 
         <div className={styles.panel}>
-          <h2 id="share-hike-title" className={styles.title}>{completed ? 'Share your hike' : 'Share trail'}</h2>
-          {completed && <p className={styles.subtitle}>Show your friends what you have done.</p>}
+          <h2 id="share-hike-title" className={styles.title}>Share your hike</h2>
+          <p className={styles.subtitle}>Show your friends what you have done.</p>
 
           {/* The text that is sent with the link */}
           <blockquote className={styles.message}>{text}</blockquote>

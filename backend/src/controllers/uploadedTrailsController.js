@@ -34,8 +34,9 @@ function findOwnedUpload(db, id, ownerId) {
     .maybeSingle();
 }
 
-async function sendExistingUpload(res, db, id) {
-  const trail = await getTrailById(id, db);
+async function sendExistingUpload(res, db, upload) {
+  await publishTrailCover(upload.image_url);
+  const trail = await getTrailById(upload.id, db);
   if (!trail) return res.status(404).json({ error: 'Trail not found' });
   return res.json({ ...trail, geometry: { type: 'Point', coordinates: trail.properties.startPoint } });
 }
@@ -103,10 +104,7 @@ export async function createUploadedTrail(req, res) {
     return res.status(503).json({ error: 'GPX uploads are waiting for the database migration.' });
   }
   if (lookupError) throw lookupError;
-  if (existing) {
-    await publishTrailCover(existing.image_url);
-    return sendExistingUpload(res, db, trailId);
-  }
+  if (existing) return sendExistingUpload(res, db, existing);
 
   // Each attempt stages its own photo. The row selects which file is used.
   row.image_url = await stageTrailCover(trailId, ownerId, cover.buffer);
@@ -135,8 +133,7 @@ export async function createUploadedTrail(req, res) {
     const { data: ownTrail, error: readError } = await findOwnedUpload(db, trailId, ownerId);
     if (readError) throw readError;
     if (!ownTrail) return res.status(409).json({ error: 'This upload id is already in use.' });
-    await publishTrailCover(ownTrail.image_url);
-    return sendExistingUpload(res, db, trailId);
+    return sendExistingUpload(res, db, ownTrail);
   }
 
   await publishTrailCover(row.image_url);

@@ -27,7 +27,7 @@ export function recapStats(trail, durationMin) {
 }
 
 // Text of the message shared on WhatsApp, Telegram, X...: the name and the numbers in one line.
-export function shareText(trail, durationMin, completed = true) {
+export function shareText(trail, durationMin) {
   const duration = formatDuration(durationMin);
   const parts = [
     formatDistance(trail.lengthM),
@@ -36,8 +36,7 @@ export function shareText(trail, durationMin, completed = true) {
   ].filter((part) => part !== '—');
 
   const numbers = parts.length > 0 ? ` ${parts.join(' · ')}` : '';
-  const message = completed ? `I completed "${trail.name}"!` : `Check out "${trail.name}"!`;
-  return `${message} 🥾${numbers}`;
+  return `I completed "${trail.name}"! 🥾${numbers}`;
 }
 
 // Links that open the "share" page of each app with the text and the link already filled in.

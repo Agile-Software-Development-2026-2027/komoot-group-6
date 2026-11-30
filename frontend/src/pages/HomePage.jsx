@@ -21,6 +21,7 @@ import {
 } from '../config/map.config.js';
 import { useLayerEvents } from '../map/useLayerEvents.js';
 import { getTrail, getTrailsInBounds } from '../services/trailsService.js';
+import { routeBounds } from '../utils/routeBounds.js';
 import './HomePage.css';
 
 // Keeps the trails of the visible area up to date: it asks for them at start and after every map move.
@@ -69,25 +70,15 @@ function FitToTrack({ data, onDone }) {
   useEffect(() => {
     if (!map || !data) return undefined;
 
-    const bounds = [Infinity, Infinity, -Infinity, -Infinity];
-    const extend = ([lng, lat]) => {
-      bounds[0] = Math.min(bounds[0], lng);
-      bounds[1] = Math.min(bounds[1], lat);
-      bounds[2] = Math.max(bounds[2], lng);
-      bounds[3] = Math.max(bounds[3], lat);
-    };
-    const { type, coordinates } = data.geometry ?? {};
-    if (type === 'LineString') coordinates.forEach(extend);
-    if (type === 'MultiLineString') coordinates.flat().forEach(extend);
-
-    if (!Number.isFinite(bounds[0])) {
+    const bounds = data.geometry?.type === 'Point' ? null : routeBounds(data.geometry);
+    if (!bounds) {
       onDone();
       return undefined;
     }
 
     map.once('moveend', onDone);
     map.fitBounds(
-      [[bounds[0], bounds[1]], [bounds[2], bounds[3]]],
+      bounds,
       { padding: FIT_TRACK_PADDING, duration: FIT_TRACK_DURATION_MS },
       { fromNearbyPanel: true }
     );

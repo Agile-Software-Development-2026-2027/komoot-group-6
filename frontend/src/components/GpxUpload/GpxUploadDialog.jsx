@@ -67,6 +67,7 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
   const ready = entries.filter(({ status }) => status === 'ready');
   const checking = entries.some(({ status }) => status === 'checking');
   const missingDetails = ready.some((entry) => !complete(entry));
+  const canSave = !saving && !checking && !missingDetails && ready.length > 0;
   const savedCount = entries.filter(({ status }) => status === 'saved').length;
 
   useEffect(() => {
@@ -126,7 +127,7 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
   }
 
   async function saveTrails() {
-    if (saving || checking || missingDetails || !ready.length) return;
+    if (!canSave) return;
     setSaving(true);
     let changed = false;
     try {
@@ -271,7 +272,7 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
               : `${savedCount} saved · ${ready.length} ready`}
           </p>
           {ready.length || saving ? (
-            <button type="button" className={styles.primary} disabled={saving || checking || missingDetails}
+            <button type="button" className={styles.primary} disabled={!canSave}
               onClick={saveTrails}>
               Save {ready.length === 1 ? 'trail' : 'trails'}
             </button>
