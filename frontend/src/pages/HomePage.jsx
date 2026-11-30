@@ -1,5 +1,5 @@
-import { useCallback, useEffect,useRef, useState } from 'react';
-import {useMap } from 'react-map-gl/maplibre';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useMap } from 'react-map-gl/maplibre';
 import MapView from '../components/MapView/MapView.jsx';
 import MapToolbar, { ToolbarButton } from '../components/MapView/MapToolbar.jsx';
 import TrackLayer from '../components/MapView/TrackLayer.jsx';
@@ -8,11 +8,12 @@ import TrailStartsLayer from '../components/MapView/TrailStartsLayer.jsx';
 import NearbyPanel from '../components/NearbyPanel/NearbyPanel.jsx';
 import ProfileSearchDialog from '../components/ProfileSearch/ProfileSearchDialog.jsx';
 import LeaderboardDialog from '../components/Leaderboard/LeaderboardDialog.jsx';
+import GpxUploadDialog from '../components/GpxUpload/GpxUploadDialog.jsx';
 import FriendRequestsButton from '../components/Notifications/FriendRequestsButton.jsx';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/useAuth.js';
-import {SearchIcon, TrailsIcon, TrophyIcon } from '../components/NearbyPanel/icons.jsx';
+import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon } from '../components/NearbyPanel/icons.jsx';
 import {
   BOUNDS_DEBOUNCE_MS,
   FIT_TRACK_DURATION_MS,
@@ -20,11 +21,12 @@ import {
 } from '../config/map.config.js';
 import { useLayerEvents } from '../map/useLayerEvents.js';
 import { getTrail, getTrailsInBounds } from '../services/trailsService.js';
+import { routeBounds } from '../utils/routeBounds.js';
 import './HomePage.css';
 
 // Keeps the trails of the visible area up to date: it asks for them at start and after every map move.
 // It must be placed inside <MapView> so it can use useMap().
-function TrailsInView({ onLoad }) {
+function TrailsInView({ onLoad, revision, authFetch }) {
   const { current: map } = useMap();
 
   useEffect(() => {
@@ -36,7 +38,7 @@ function TrailsInView({ onLoad }) {
 
     const load = () => {
       const request = ++lastRequest;
-      getTrailsInBounds(map.getBounds().toArray().flat())
+      getTrailsInBounds(map.getBounds().toArray().flat(), authFetch)
         .then((trails) => {
           if (request === lastRequest) onLoad(trails);
         })
@@ -55,7 +57,7 @@ function TrailsInView({ onLoad }) {
       lastRequest += 1;
       map.off('moveend', schedule);
     };
-  }, [map, onLoad]);
+  }, [map, onLoad, revision, authFetch]);
 
   return null;
 }
@@ -68,29 +70,18 @@ function FitToTrack({ data, onDone }) {
   useEffect(() => {
     if (!map || !data) return undefined;
 
-    const bounds = [Infinity, Infinity, -Infinity, -Infinity];
-    const extend = ([lng, lat]) => {
-      bounds[0] = Math.min(bounds[0], lng);
-      bounds[1] = Math.min(bounds[1], lat);
-      bounds[2] = Math.max(bounds[2], lng);
-      bounds[3] = Math.max(bounds[3], lat);
-    };
-    const { type, coordinates } = data.geometry ?? {};
-    if (type === 'LineString') coordinates.forEach(extend);
-    if (type === 'MultiLineString') coordinates.flat().forEach(extend);
-
-    if (!Number.isFinite(bounds[0])) {
+    const bounds = data.geometry?.type === 'Point' ? null : routeBounds(data.geometry);
+    if (!bounds) {
       onDone();
       return undefined;
     }
 
     map.once('moveend', onDone);
-    map.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], {
-      padding: FIT_TRACK_PADDING,
-      duration: FIT_TRACK_DURATION_MS,
-    },
-    { fromNearbyPanel: true}
-  );
+    map.fitBounds(
+      bounds,
+      { padding: FIT_TRACK_PADDING, duration: FIT_TRACK_DURATION_MS },
+      { fromNearbyPanel: true }
+    );
     return () => map.off('moveend', onDone);
   }, [map, data, onDone]);
 
@@ -103,14 +94,15 @@ function TrailClick({ onSelect }) {
   return null;
 }
 
-// Map fullscreen view with toolbar, nearby trails panel and elevation profile chart.
+// Fullscreen map with trail selection and toolbar panels.
 // Components that draw on the map (trails, panels, popups)
 // are added as children of <MapView>.
 export default function HomePage() {
-  const { user } = useAuth();
+  const { user, authFetch } = useAuth();
   const name = user?.displayName || user?.username || user?.email || '?';
   // FeatureCollection of the start points of the visible area
   const [trails, setTrails] = useState(null);
+  const [trailRevision, setTrailRevision] = useState(0);
   // { id, lngLat, properties } of the clicked trail, null if none
   const [selected, setSelected] = useState(null);
   // Feature with the full route of the selected trail
@@ -118,23 +110,20 @@ export default function HomePage() {
   // The popup opens when the map has finished framing the route
   const [popupOpen, setPopupOpen] = useState(false);
   const selectedIdRef = useRef(null);
-  
-    // Panel opened from the map toolbar: only one at a time (null = none)
+  // Only one panel can be open at a time (null = none).
   const [openPanel, setOpenPanel] = useState(null);
 
-  const handleSelect = useCallback(
-    (feature) => {
-      const trail = trails?.features.find((item) => item.properties.id === feature.properties?.id);
-      if (!trail) return;
-
-      const [lng, lat] = trail.geometry.coordinates;
-      const { id } = trail.properties;
+  const selectTrail = useCallback(
+    (properties, start) => {
+      const id = properties?.id;
+      if (!id) return;
+      const lngLat = start ? { lng: start[0], lat: start[1] } : null;
       selectedIdRef.current = id;
-      setSelected({ id, lngLat: { lng, lat }, properties: trail.properties });
+      setSelected({ id, lngLat, properties });
       setRoute(null);
       setPopupOpen(false);
 
-      getTrail(id)
+      getTrail(id, authFetch, { includeCover: true })
         .then((detail) => {
           if (selectedIdRef.current === id) setRoute(detail);
         })
@@ -143,28 +132,13 @@ export default function HomePage() {
           if (selectedIdRef.current === id) setPopupOpen(true);
         });
     },
-    [trails]
+    [authFetch]
   );
 
-  const handleSelectFromNearby = useCallback((trail) => {
-    if (!trail?.id) return;
-    const id = trail.id;
-    const lngLat = trail.start ? {lng: trail.start[0], lat: trail.start[1]} : null;
-
-    selectedIdRef.current = id;
-    setSelected({id, lngLat, properties: trail});
-    setRoute(null);
-    setPopupOpen(false);
-
-    getTrail(id)
-      .then((detail) => {
-        if (selectedIdRef.current === id) setRoute(detail);
-      })
-      .catch(() => {
-        if (selectedIdRef.current === id)
-          setPopupOpen(true);
-      });
-  }, []);
+  const handleSelect = useCallback((feature) => {
+    const trail = trails?.features.find((item) => item.properties.id === feature.properties?.id);
+    if (trail) selectTrail(trail.properties, trail.geometry.coordinates);
+  }, [trails, selectTrail]);
 
   const handleClose = useCallback(() => {
     selectedIdRef.current = null;
@@ -174,7 +148,7 @@ export default function HomePage() {
   }, []);
 
   const handleFitted = useCallback(() => setPopupOpen(true), []);
-  
+
   // A second click on the same button closes its panel
   const togglePanel = useCallback(
     (name) => setOpenPanel((current) => (current === name ? null : name)),
@@ -199,7 +173,7 @@ export default function HomePage() {
       </div>
       <section className="home-map" aria-label="Map">
         <MapView>
-          <TrailsInView onLoad={setTrails} />
+          <TrailsInView onLoad={setTrails} revision={trailRevision} authFetch={authFetch} />
           <TrailStartsLayer data={trails} />
           {trails && <TrailClick onSelect={handleSelect} />}
           <TrackLayer data={route} />
@@ -208,6 +182,7 @@ export default function HomePage() {
             key={selected?.id}
             trail={popupOpen ? (route?.properties ?? selected?.properties) : null}
             lngLat={selected?.lngLat}
+            authFetch={authFetch}
             onClose={handleClose}
           />
           <MapToolbar>
@@ -237,16 +212,37 @@ export default function HomePage() {
                 togglePanel('leaderboard');
               }}
             />
+            <ToolbarButton
+              label="Add GPX"
+              icon={<PlusIcon />}
+              isActive={openPanel === 'gpx'}
+              popup="dialog"
+              onClick={(event) => {
+                event.currentTarget.focus({ preventScroll: true });
+                togglePanel('gpx');
+              }}
+            />
           </MapToolbar>
           {/* Trails near the center of the map, with filters and saving to the profile */}
-          <NearbyPanel isOpen={openPanel === 'nearby'} 
-          onClose={closePanel} 
-          onSelectTrail={handleSelectFromNearby}
+          <NearbyPanel
+            isOpen={openPanel === 'nearby'}
+            onClose={closePanel}
+            onSelectTrail={(trail) => selectTrail(trail, trail?.start)}
           />
         </MapView>
       </section>
       {openPanel === 'profiles' && <ProfileSearchDialog onClose={closePanel} />}
       {openPanel === 'leaderboard' && <LeaderboardDialog onClose={closePanel} />}
+      {openPanel === 'gpx' && (
+        <GpxUploadDialog
+          onClose={closePanel}
+          onSaved={() => setTrailRevision((current) => current + 1)}
+          onShowTrail={(trail) => {
+            closePanel();
+            selectTrail(trail.properties, trail.geometry.coordinates);
+          }}
+        />
+      )}
     </main>
   );
 }

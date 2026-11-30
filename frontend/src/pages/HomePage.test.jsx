@@ -36,7 +36,12 @@ vi.mock('../components/MapView/TrailStartsLayer.jsx', () => ({
 vi.mock('../components/MapView/TrackPopup.jsx', () => ({
   default: ({ trail, onClose }) => trail ? <button onClick={onClose}>Close selected trail</button> : null,
 }));
-vi.mock('../components/NearbyPanel/NearbyPanel.jsx', () => ({ default: () => null }));
+const nearbyTrail = { id: 'nearby-private', name: 'Nearby private trail', start: [18, 39] };
+vi.mock('../components/NearbyPanel/NearbyPanel.jsx', () => ({
+  default: ({ isOpen, onSelectTrail }) => isOpen && (
+    <button onClick={() => onSelectTrail(nearbyTrail)}>{nearbyTrail.name}</button>
+  ),
+}));
 vi.mock('../components/Notifications/FriendRequestsButton.jsx', () => ({ default: () => null }));
 const authFetch = vi.fn();
 vi.mock('../context/useAuth.js', () => ({ useAuth: () => ({ user: { username: 'mario.rossi' }, authFetch }) }));
@@ -65,39 +70,41 @@ afterEach(() => {
 it('loads the selected trail and closes its popup', async () => {
   render(<HomePage />);
 
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'First trail' })
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'First trail' }));
+  expect(getTrail).toHaveBeenLastCalledWith('0', authFetch, { includeCover: true });
+  await screen.findByRole('button', { name: 'Close selected trail' });
 
-  await waitFor(() => {
-    expect(getTrail).toHaveBeenCalledWith('0');
+  fireEvent.click(screen.getByRole('button', { name: 'Second trail' }));
+  expect(getTrail).toHaveBeenLastCalledWith('1', authFetch, { includeCover: true });
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Close selected trail' }));
+  expect(screen.queryByRole('button', { name: 'Close selected trail' })).toBeNull();
+});
+
+it('loads and frames a nearby private trail outside the current map bounds', async () => {
+  getTrail.mockResolvedValueOnce({
+    type: 'Feature',
+    id: nearbyTrail.id,
+    properties: { id: nearbyTrail.id, name: nearbyTrail.name, hasLocalCover: true },
+    geometry: { type: 'LineString', coordinates: [[18, 39, 100], [18.01, 39.01, 120]] },
   });
 
- expect(
-  await screen.findByRole('button', {
-    name: 'Close selected trail',
-  })
-).toBeTruthy();
+  render(<HomePage />);
+  fireEvent.click(screen.getByRole('button', { name: 'Trails nearby' }));
+  fireEvent.click(screen.getByRole('button', { name: nearbyTrail.name }));
+  await screen.findByRole('button', { name: 'Close selected trail' });
 
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Second trail' })
+  expect(getTrail).toHaveBeenCalledWith(nearbyTrail.id, authFetch, { includeCover: true });
+  expect(map.instance.fitBounds).toHaveBeenCalledWith(
+    [[18, 39], [18.01, 39.01]], expect.any(Object), { fromNearbyPanel: true }
   );
+});
 
-  await waitFor(() => {
-    expect(getTrail).toHaveBeenLastCalledWith('1');
-  });
+it('opens the GPX upload from the map toolbar', () => {
+  render(<HomePage />);
 
-  fireEvent.click(
-    await screen.findByRole('button', {
-      name: 'Close selected trail',
-    })
-  );
-
-  expect(
-  screen.queryByRole('button', {
-    name: 'Close selected trail',
-  })
-).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add GPX' }));
+  expect(within(screen.getByRole('dialog', { name: 'Add GPX' })).getByText('Drop GPX files here')).toBeTruthy();
 });
 
 it('shows the profile icon in the top-right, linking to the profile page', () => {

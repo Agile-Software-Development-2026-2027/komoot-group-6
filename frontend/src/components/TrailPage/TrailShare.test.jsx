@@ -30,6 +30,7 @@ const FEATURE = {
     lengthM: 14500,
     ascentM: 250,
     startPoint: [16.52, 39.24],
+    imageUrl: 'blob:trail-cover',
   },
 };
 
@@ -74,7 +75,7 @@ describe('TrailShare', () => {
 
     await act(async () => {});
     expect(getCompletedTrails).toHaveBeenCalledWith(authFetch);
-    expect(screen.queryByRole('button', { name: 'Share your hike' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /share/i })).not.toBeInTheDocument();
   });
 
   it('does not show the button if the completed trails cannot be loaded', async () => {
@@ -82,7 +83,7 @@ describe('TrailShare', () => {
     render(<TrailShare feature={FEATURE} durationMin={240} />);
 
     await act(async () => {});
-    expect(screen.queryByRole('button', { name: 'Share your hike' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /share/i })).not.toBeInTheDocument();
   });
 
   it('opens the window with the recap image, the text and the share links', async () => {
@@ -100,6 +101,7 @@ describe('TrailShare', () => {
         kicker: 'Completed · 6 Nov 2026',
         footer: 'Hiking · Intermediate (E)',
         geometry: FEATURE.geometry,
+        imageUrl: FEATURE.properties.imageUrl,
         stats: [
           { label: 'Distance', value: '14.5 km' },
           { label: 'Est. time', value: '4:00 h' },

@@ -66,6 +66,16 @@ it('shows name, level, totals and completed trails of a public profile', async (
   expect(screen.getByRole('button', { name: 'Share profile' })).toBeTruthy();
 });
 
+it('omits a trail that became unavailable from the public list', async () => {
+  getPublicProfile.mockResolvedValue(profile);
+  getTrail.mockRejectedValueOnce(new ApiError('Trail not found', 404));
+
+  render(<PublicProfilePage />);
+
+  expect(await screen.findByRole('link', { name: /Trail b/ })).toBeTruthy();
+  expect(screen.queryByText('Unavailable trail')).toBeNull();
+});
+
 it('shows a message for a private profile', async () => {
   getPublicProfile.mockRejectedValue(new ApiError('Profile is private', 403));
 

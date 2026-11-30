@@ -11,7 +11,6 @@ import {
   trailUrl,
 } from '../../utils/shareRecap.js';
 import { keepFocusInside } from '../../utils/keepFocusInside.js';
-import { trailImageUrl } from '../../utils/trailImages.js';
 import { DIFFICULTY_LABELS } from '../NearbyPanel/difficulty.js';
 import { ChatIcon, CloseIcon, CopyIcon, DownloadIcon, GlobeIcon, PostIcon, SendIcon, ShareIcon } from './shareIcons.jsx';
 import styles from './ShareHike.module.css';
@@ -58,7 +57,7 @@ export default function ShareHikeDialog({ feature, durationMin, completedAt, onC
       stats: recapStats(trail, durationMin),
       footer: footerText(trail),
       geometry: feature.geometry,
-      imageUrl: trailImageUrl(trail.name),
+      imageUrl: trail.imageUrl,
     })
       .then((blob) => {
         if (ignore) return;
