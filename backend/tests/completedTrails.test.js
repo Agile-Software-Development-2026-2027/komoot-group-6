@@ -152,8 +152,8 @@ beforeEach(() => {
 
 
 describe('POST /api/profile/completed-trails', () => {
-  it('marks the trail as completed for the user (201)', async () => {
-    const res = await complete({ trailId: TRAIL_ID });
+  it.each([undefined, null])('marks the trail as completed without a duration (%s)', async (durationMin) => {
+    const res = await complete({ trailId: TRAIL_ID, durationMin });
 
     expect(res.status).toBe(201);
     expect(res.body).toEqual({ trailId: TRAIL_ID, pointsEarned: 75, level: 0, levelName: 'Beginner', levelUp: false });
@@ -172,6 +172,23 @@ expect(trailEq).toHaveBeenCalledWith(
   TRAIL_ID
 );
 
+  });
+
+  it.each([95, 5999])('saves a duration of %i minutes with the completion and its points', async (durationMin) => {
+    const res = await complete({ trailId: TRAIL_ID, durationMin });
+
+    expect(res.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith({
+      user_id: 'abc-123', trail_id: TRAIL_ID, points_earned: 75, duration_min: durationMin,
+    });
+  });
+
+  it.each([0, -1, 1.5, '90', 6000, 2_147_483_648])('rejects invalid duration %j', async (durationMin) => {
+    const res = await complete({ trailId: TRAIL_ID, durationMin });
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toMatch(/^durationMin /);
+    expect(from).not.toHaveBeenCalled();
   });
 
   it('tells the frontend when the new points reach the next level', async () => {
@@ -283,7 +300,8 @@ it('returns 404 when the trail does not exist', async () => {
 describe('GET /api/profile/completed-trails', () => {
   it('returns the list of trails completed by the user (200)', async () => {
     const mockData = [
-      { trail_id: TRAIL_ID, completed_at: '2026-11-05T20:00:00Z' },
+      { trail_id: TRAIL_ID, completed_at: '2026-11-05T20:00:00Z', duration_min: 95 },
+      { trail_id: '6d3c0b8e-2f7a-4c1e-9a55-0b6f1c2d3e4f', completed_at: '2026-11-04T20:00:00Z', duration_min: null },
     ];
     order.mockResolvedValue({ data: mockData, error: null });
 
@@ -293,7 +311,7 @@ describe('GET /api/profile/completed-trails', () => {
     expect(res.body).toEqual(mockData);
     expect(supabaseAsUser).toHaveBeenCalledWith('access-123');
     expect(from).toHaveBeenCalledWith('completed_trails');
-    expect(select).toHaveBeenCalledWith('trail_id, completed_at');
+    expect(select).toHaveBeenCalledWith('trail_id, completed_at, duration_min');
     expect(order).toHaveBeenCalledWith('completed_at', { ascending: false });
   });
 

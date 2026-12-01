@@ -104,7 +104,7 @@ async function readLevelName(req, levelNumber) {
 // Marks a trail as completed in the logged-in user's profile (completed_trails table, see database/completed_trails.sql).
 // requireAuth has already put the user in req.user and the token in req.token.
 export async function completeTrail(req, res) {
-  const { trailId } = req.body;
+  const { trailId, durationMin } = req.body;
 
   // Fetch trail info to get difficulty and distance for points calculation
   const { data: trail, error: trailError } = await supabaseAsUser(req.token)
@@ -135,11 +135,13 @@ export async function completeTrail(req, res) {
   const difficulty = trail.difficulty ?? 'T';
   const pointsEarned = calculateHikeScore(difficulty, trail.length_m, levelBefore);
   console.log("Points earned::", pointsEarned)
-  const { data, error } = await supabaseAsUser(req.token)
-    .from('completed_trails')
-    .insert({ user_id: req.user.id, trail_id: trailId,points_earned: pointsEarned });
+  const completion = { user_id: req.user.id, trail_id: trailId, points_earned: pointsEarned };
+  if (durationMin != null) completion.duration_min = durationMin;
 
-   // console.log("Completed trail::", data)
+  const { error } = await supabaseAsUser(req.token)
+    .from('completed_trails')
+    .insert(completion);
+
   if (error) {
     const known = COMPLETE_ERRORS[error.code];
     if (known) return res.status(known.status).json({ error: known.error });
@@ -159,7 +161,7 @@ export async function completeTrail(req, res) {
 export async function getCompletedTrails(req, res) {
   const { data, error } = await supabaseAsUser(req.token)
     .from('completed_trails')
-    .select('trail_id, completed_at')
+    .select('trail_id, completed_at, duration_min')
     .order('completed_at', { ascending: false });
 
   if (error) {
