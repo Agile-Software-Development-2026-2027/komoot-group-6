@@ -14,15 +14,11 @@ export const WAYPOINT_CATEGORIES = [
   { kind: 'waypoint', label: 'Waypoint', color: '#e11d48', tint: '#ffe4e6' },
 ];
 
-const EXTRA_KINDS = {
-  start: { kind: 'start', label: 'Start', color: '#1f6b3a', tint: '#e3f3e8' },
-  end: { kind: 'end', label: 'End', color: '#b4232c', tint: '#fdecea' },
-};
+const BY_KIND = Object.fromEntries(
+  WAYPOINT_CATEGORIES.map((category) => [category.kind, category])
+);
 
-const BY_KIND = Object.fromEntries([
-  ...WAYPOINT_CATEGORIES.map((category) => [category.kind, category]),
-  ...Object.entries(EXTRA_KINDS),
-]);
+export const USER_WAYPOINT_KINDS = new Set(WAYPOINT_CATEGORIES.map((category) => category.kind));
 
 export function getWaypointMeta(kind) {
   return BY_KIND[kind] ?? BY_KIND.waypoint;

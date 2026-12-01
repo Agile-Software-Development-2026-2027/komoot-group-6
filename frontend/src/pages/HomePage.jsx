@@ -5,6 +5,7 @@ import MapToolbar, { ToolbarButton } from '../components/MapView/MapToolbar.jsx'
 import TrackLayer from '../components/MapView/TrackLayer.jsx';
 import TrackPopup from '../components/MapView/TrackPopup.jsx';
 import TrailStartsLayer from '../components/MapView/TrailStartsLayer.jsx';
+import WaypointsLayer from '../components/Waypoints/WaypointsLayer.jsx';
 import NearbyPanel from '../components/NearbyPanel/NearbyPanel.jsx';
 import ProfileSearchDialog from '../components/ProfileSearch/ProfileSearchDialog.jsx';
 import LeaderboardDialog from '../components/Leaderboard/LeaderboardDialog.jsx';
@@ -177,6 +178,10 @@ export default function HomePage() {
           <TrailStartsLayer data={trails} />
           {trails && <TrailClick onSelect={handleSelect} />}
           <TrackLayer data={route} />
+          <WaypointsLayer
+            key={route?.id ? `waypoints-${route.id}` : 'no-waypoints'}
+            waypoints={route?.properties?.waypoints}
+          />
           <FitToTrack data={route} onDone={handleFitted} />
           <TrackPopup
             key={selected?.id}

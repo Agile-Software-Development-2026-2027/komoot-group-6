@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Marker, Popup } from 'react-map-gl/maplibre';
-import { getWaypointMeta } from '../../config/waypoints.config.js';
+import { getWaypointMeta, USER_WAYPOINT_KINDS } from '../../config/waypoints.config.js';
 import WaypointIcon from './WaypointIcons.jsx';
 import WaypointPin from './WaypointPin.jsx';
 import styles from './WaypointsLayer.module.css';
 
-function hasCoordinates(waypoint) {
-  return Number.isFinite(waypoint?.lng) && Number.isFinite(waypoint?.lat);
+function isDisplayableWaypoint(waypoint) {
+  return Number.isFinite(waypoint?.lng)
+    && Number.isFinite(waypoint?.lat)
+    && USER_WAYPOINT_KINDS.has(waypoint?.kind ?? 'waypoint');
 }
 
 function waypointKey(waypoint, index) {
@@ -15,7 +17,7 @@ function waypointKey(waypoint, index) {
 
 export default function WaypointsLayer({ waypoints, onSelect }) {
   const validWaypoints = useMemo(
-    () => (Array.isArray(waypoints) ? waypoints.filter(hasCoordinates) : []),
+    () => (Array.isArray(waypoints) ? waypoints.filter(isDisplayableWaypoint) : []),
     [waypoints]
   );
   const [activeKey, setActiveKey] = useState(null);
@@ -71,8 +73,8 @@ export default function WaypointsLayer({ waypoints, onSelect }) {
         <Popup
           longitude={activeWaypoint.lng}
           latitude={activeWaypoint.lat}
-          anchor="bottom"
-          offset={46}
+          anchor="left"
+          offset={[20, -24]}
           maxWidth="260px"
           closeOnClick={false}
           closeButton

@@ -76,23 +76,13 @@ describe('TrailMap', () => {
     expect(mock.layers[0].paint['line-color']).toBe('#ffffff');
   });
 
-  it('marks start and end of a one-way route', () => {
+  it('does not render start/end markers or the start/end legend', () => {
     render(<TrailMap trail={makeTrail(ROUTE)} />);
 
-    const positions = screen.getAllByTestId('marker').map((marker) => marker.dataset.position);
-    // End first (drawn below), then start
-    expect(positions).toEqual(['16.21,39.37', '16.23,39.36']);
-    expect(screen.getByRole('img', { name: 'Start of the trail' })).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'End of the trail' })).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Map legend' }).textContent).toBe('StartEnd');
-  });
-
-  it('shows only the start marker for a loop', () => {
-    const loop = { type: 'LineString', coordinates: [[16.23, 39.36], [16.25, 39.35], [16.2301, 39.3601]] };
-    render(<TrailMap trail={makeTrail(loop)} />);
-
-    expect(screen.getAllByTestId('marker')).toHaveLength(1);
+    expect(screen.queryByTestId('marker')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Start of the trail' })).toBeNull();
     expect(screen.queryByRole('img', { name: 'End of the trail' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Map legend' })).toBeNull();
   });
 
   it('centers on the start when the trail has no route (only a point)', () => {
