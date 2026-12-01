@@ -360,46 +360,6 @@
   border-color: var(--color-green);
 }
 
-.completeWrapper {
-  position: relative;
-  display: inline-flex;
-}
-
-/* points popup floating directly above the checkmark button */
-.pointsPopup {
-  position: absolute;
-  bottom: calc(100% + 5px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 7px;
-  font-size: 0.75rem;
-  font-weight: 800;
-  line-height: 1.2;
-  color: #ffffff;
-  background: var(--color-green, #16a34a);
-  border-radius: 999px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  pointer-events: none;
-  user-select: none;
-  white-space: nowrap;
-  animation: pointsPopupIn 0.25s cubic-bezier(0.18, 0.89, 0.32, 1.28);
-}
-
-@keyframes pointsPopupIn {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 4px) scale(0.7);
-  }
-  to {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1);
-  }
-}
-
 .cardTitle {
   margin: 6px 0 0;
   font-size: 1.05rem;

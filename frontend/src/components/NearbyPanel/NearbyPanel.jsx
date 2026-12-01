@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Marker, useMap } from 'react-map-gl/maplibre';
 import { GPS_GRACE_MS, TRAIL_ZOOM } from '../../config/map.config.js';
 import {
@@ -19,6 +19,7 @@ import {
 } from '../../services/trailsService.js';
 import { DIFFICULTIES } from './difficulty.js';
 import { CloseIcon, MapPinIcon } from './icons.jsx';
+import CompletionBanner from './CompletionBanner.jsx';
 import TrailCard from './TrailCard.jsx';
 import styles from './NearbyPanel.module.css';
 import { NARROW_SCREEN_WIDTH } from '../../config/theme.js';
@@ -75,6 +76,11 @@ export default function NearbyPanel({ isOpen = true, onClose, onSelectTrail }) {
   const [savedTrailIds, setSavedTrailIds] = useState(() => new Set());
   // IDs of the trails completed by the user 
   const [completedTrailIds, setCompletedTrailIds] = useState(() => new Set());
+  const [completion, setCompletion] = useState(null);
+  const completionId = useRef(0);
+  const dismissCompletion = useCallback((id) => {
+    setCompletion((current) => current?.id === id ? null : current);
+  }, []);
 
   
   useEffect(() => {
@@ -131,24 +137,24 @@ export default function NearbyPanel({ isOpen = true, onClose, onSelectTrail }) {
     });
   }
 
-  // toggle completed status and return points when completed
-  const handleToggleComplete = async (trailId, targetDone, durationMin) => {
+  async function handleToggleComplete(trailId, targetDone, durationMin) {
     if (targetDone) {
-      // complete trail and update local completed set
       const result = await completeTrail(authFetch, trailId, durationMin);
-      setCompletedTrailIds((prev) => new Set([...prev, trailId]));
-      return result;
-    } else {
-      // uncomplete trail and update local completed set
-      await uncompleteTrail(authFetch, trailId);
-      setCompletedTrailIds((prev) => {
-        const next = new Set(prev);
-        next.delete(trailId);
-        return next;
-      });
-      return null;
+      setCompletedTrailIds((prev) => new Set(prev).add(trailId));
+      if (result?.pointsEarned != null) {
+        setCompletion({ ...result, trailId, id: ++completionId.current });
+      }
+      return;
     }
-  };
+
+    await uncompleteTrail(authFetch, trailId);
+    setCompletedTrailIds((prev) => {
+      const next = new Set(prev);
+      next.delete(trailId);
+      return next;
+    });
+    setCompletion((current) => current?.trailId === trailId ? null : current);
+  }
 
   // When the map stops, updates the search center
   useEffect(() => {
@@ -228,6 +234,14 @@ export default function NearbyPanel({ isOpen = true, onClose, onSelectTrail }) {
 
   return (
     <>
+      <span className="visually-hidden" aria-live="polite" aria-atomic="true">
+        {completion && (
+          `${completion.levelUp ? 'Level up!' : 'Trail completed.'} +${completion.pointsEarned} points. Level ${completion.level}.`
+        )}
+      </span>
+      {completion && (
+        <CompletionBanner key={completion.id} completion={completion} authFetch={authFetch} onDismiss={dismissCompletion} />
+      )}
       {selectedTrail?.start && (
         <Marker longitude={selectedTrail.start[0]} latitude={selectedTrail.start[1]} anchor="bottom">
           <MapPinIcon className={styles.pin} />

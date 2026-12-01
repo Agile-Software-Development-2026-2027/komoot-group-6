@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { POINTS_POPUP_MS, SAVE_MESSAGE_MS } from '../../config/ui.config.js';
+import { SAVE_MESSAGE_MS } from '../../config/ui.config.js';
 import { useTrailCover } from '../../hooks/useTrailCover.js';
 import {
   estimateDurationMin,
@@ -9,7 +9,6 @@ import {
 } from '../../utils/formatTrail.js';
 import formStyles from '../GpxUpload/GpxUploadDialog.module.css';
 import TrailDetailsLink from '../TrailPage/TrailDetailsLink.jsx';
-import LevelUpDialog from '../LevelUpDialog/LevelUpDialog.jsx';
 import { DIFFICULTY_LABELS } from './difficulty.js';
 import { BookmarkIcon, CheckIcon, ClimbIcon, ClockIcon, DistanceIcon, PinIcon } from './icons.jsx';
 import styles from './NearbyPanel.module.css';
@@ -107,10 +106,6 @@ export default function TrailCard({
   const [localDone, setLocalDone] = useState(null);
   const [failedImage, setFailedImage] = useState(null);
   const imageUrl = useTrailCover(trail, authFetch);
-  // points earned popup shown next to complete button
-  const [earnedPoints, setEarnedPoints] = useState(null);
-  // level up dialog data shown when completing a trail triggers a promotion
-  const [levelUpData, setLevelUpData] = useState(null);
 
   // Until the user clicks, the profile decides:
   // so the bookmark fills in even when the saved list arrives after the card
@@ -124,13 +119,6 @@ export default function TrailCard({
     const timer = setTimeout(() => setSaveMessage(null), SAVE_MESSAGE_MS);
     return () => clearTimeout(timer);
   }, [saveMessage]);
-
-  // hides points popup after configured milliseconds
-  useEffect(() => {
-    if (earnedPoints === null) return undefined;
-    const timer = setTimeout(() => setEarnedPoints(null), POINTS_POPUP_MS);
-    return () => clearTimeout(timer);
-  }, [earnedPoints]);
 
   // Click on the bookmark: saves the trail if it is not saved, otherwise removes it from the saved ones
   async function handleBookmark() {
@@ -187,27 +175,16 @@ export default function TrailCard({
     setActionLoading(true);
     setCompletionError('');
     try {
-      let result;
       if (onToggleComplete) {
-        result = targetDone
-          ? await onToggleComplete(trail.id, true, durationMin)
-          : await onToggleComplete(trail.id, false);
+        if (targetDone) await onToggleComplete(trail.id, true, durationMin);
+        else await onToggleComplete(trail.id, false);
       } else if (targetDone && onComplete) {
-        result = await onComplete(trail.id, durationMin);
+        await onComplete(trail.id, durationMin);
       } else if (!targetDone && onUncomplete) {
-        result = await onUncomplete(trail.id);
+        await onUncomplete(trail.id);
       }
       setLocalDone(targetDone);
       if (targetDone) durationDialog.current?.close();
-      // read points earned from response
-      const earned = result?.pointsEarned;
-      if (targetDone && earned != null) {
-        setEarnedPoints(earned);
-      }
-      // show congratulations modal if the completed trail triggered a level up
-      if (targetDone && result?.levelUp) {
-        setLevelUpData({ level: result.level, levelName: result.levelName });
-      }
     } catch {
       setCompletionError(targetDone
         ? 'Could not complete the trail. Try again.'
@@ -289,24 +266,17 @@ export default function TrailCard({
 
         <div className={styles.cardActions}>
           {(onToggleComplete || onComplete) && (
-            <div className={styles.completeWrapper}>
-              {earnedPoints != null && (
-                <span className={styles.pointsPopup} role="status" aria-label={`+${earnedPoints} points`}>
-                  +{earnedPoints}
-                </span>
-              )}
-              <button
-                type="button"
-                className={`${styles.completeBtn} ${isDone ? styles.isCompleted : ''}`}
-                onClick={handleCompleteClick}
-                disabled={actionLoading && isDone}
-                aria-haspopup={!isDone ? 'dialog' : undefined}
-                aria-label={`${completeLabel} ${trail.name}`}
-                title={isDone ? 'Remove from completed' : 'Mark as completed'}
-              >
-                <CheckIcon />
-              </button>
-            </div>
+            <button
+              type="button"
+              className={`${styles.completeBtn} ${isDone ? styles.isCompleted : ''}`}
+              onClick={handleCompleteClick}
+              disabled={actionLoading && isDone}
+              aria-haspopup={!isDone ? 'dialog' : undefined}
+              aria-label={`${completeLabel} ${trail.name}`}
+              title={isDone ? 'Remove from completed' : 'Mark as completed'}
+            >
+              <CheckIcon />
+            </button>
           )}
 
           <button
@@ -375,14 +345,6 @@ export default function TrailCard({
             </footer>
           </form>
         </dialog>
-      )}
-
-      {levelUpData !== null && (
-        <LevelUpDialog
-          level={levelUpData.level}
-          levelName={levelUpData.levelName}
-          onClose={() => setLevelUpData(null)}
-        />
       )}
     </article>
   );
