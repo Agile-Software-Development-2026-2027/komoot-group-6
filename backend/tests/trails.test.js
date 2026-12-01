@@ -180,4 +180,103 @@ describe('GET /api/trails/:id', () => {
     expect(res.status).toBe(500);
     consoleSpy.mockRestore();
   });
+
+  it('includes trail waypoints in GET /api/trails/:id and falls back to [] if RPC is missing', async () => {
+    const checkpointRow = {
+      id: 'cp-1',
+      name: 'Rifugio',
+      description: 'Posto tappa',
+      kind: 'hut',
+      position: 0,
+      elevation_m: 1450,
+      lng: 16.228,
+      lat: 39.3595,
+    };
+    supabase.rpc
+      .mockResolvedValueOnce({ data: [ROW], error: null })
+      .mockResolvedValueOnce({ data: [checkpointRow], error: null });
+
+    const res = await request(app).get(`/api/trails/${TRAIL_ID}`);
+    expect(res.status).toBe(200);
+    expect(res.body.properties.waypoints).toEqual([
+      {
+        id: 'cp-1',
+        name: 'Rifugio',
+        description: 'Posto tappa',
+        kind: 'hut',
+        position: 0,
+        elevationM: 1450,
+        lng: 16.228,
+        lat: 39.3595,
+      },
+    ]);
+
+    supabase.rpc
+      .mockResolvedValueOnce({ data: [ROW], error: null })
+      .mockResolvedValueOnce({ data: null, error: { code: 'PGRST202', message: 'missing function' } });
+
+    const fallback = await request(app).get(`/api/trails/${TRAIL_ID}`);
+    expect(fallback.status).toBe(200);
+    expect(fallback.body.properties.waypoints).toEqual([]);
+  });
+});
+
+describe('GET /api/trails/:id/checkpoints', () => {
+  it('returns waypoints for a visible public trail (200)', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: { id: TRAIL_ID }, error: null });
+    supabase.from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle }) }) });
+    supabase.rpc.mockResolvedValue({
+      data: [
+        { id: 'cp-1', name: 'Lago Arvo', description: 'Sosta panoramica', kind: 'lake', position: 0, elevation_m: 1280, lng: 16.5, lat: 39.25 },
+      ],
+      error: null,
+    });
+
+    const res = await request(app).get(`/api/trails/${TRAIL_ID}/checkpoints`);
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).toEqual({
+      trailId: TRAIL_ID,
+      waypoints: [
+        { id: 'cp-1', name: 'Lago Arvo', description: 'Sosta panoramica', kind: 'lake', position: 0, elevationM: 1280, lng: 16.5, lat: 39.25 },
+      ],
+    });
+  });
+
+  it('uses the authenticated reader for a private trail owned by the user', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: { id: TRAIL_ID }, error: null });
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ id: 'cp-2', name: 'Fonte', description: null, kind: 'water', position: 0, elevation_m: null, lng: 16.2, lat: 39.3 }],
+      error: null,
+    });
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'author' } }, error: null });
+    supabaseAsUser.mockReturnValue({
+      from: () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }),
+      rpc,
+    });
+
+    const res = await request(app)
+      .get(`/api/trails/${TRAIL_ID}/checkpoints`)
+      .set('Authorization', 'Bearer owner-token');
+
+    expect(res.status).toBe(200);
+    expect(supabaseAsUser).toHaveBeenCalledWith('owner-token');
+    expect(res.body.waypoints).toHaveLength(1);
+    expect(res.body.waypoints[0].kind).toBe('water');
+  });
+
+  it('responds 404 when the trail is missing or private to another user', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    supabase.from.mockReturnValue({ select: () => ({ eq: () => ({ maybeSingle }) }) });
+
+    const res = await request(app).get(`/api/trails/${TRAIL_ID}/checkpoints`);
+    expect(res.status).toBe(404);
+    expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it('responds 400 when the trail id is not a valid UUID', async () => {
+    const res = await request(app).get('/api/trails/not-a-uuid/checkpoints');
+    expect(res.status).toBe(400);
+    expect(supabase.from).not.toHaveBeenCalled();
+  });
 });
