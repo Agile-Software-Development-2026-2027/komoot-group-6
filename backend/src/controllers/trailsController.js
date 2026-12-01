@@ -1,4 +1,5 @@
 import { supabase, supabaseAsUser } from '../config/supabase.js';
+import { getTrailCheckpoints } from '../services/checkpointsService.js';
 import { getTrailsInBounds, getTrailById, getNearbyTrails, isMissingColumn } from '../services/trailsService.js';
 import { readTrailCover } from '../services/trailCovers.js';
 
@@ -17,7 +18,7 @@ export async function listTrails(req, res) {
 // GET /api/trails/:id
 // One trail with its route, or 404
 export async function getTrail(req, res) {
-  const trail = await getTrailById(req.params.id, trailReader(req, res), req.query.cover === '1');
+  const trail = await getTrailById(req.params.id, trailReader(req, res), req.query.cover === '1', req.user?.id);
   if (!trail) {
     return res.status(404).json({ error: 'Trail not found' });
   }
@@ -48,6 +49,24 @@ export async function getTrailCover(req, res) {
 
   return res.type(cover.type).set('X-Content-Type-Options', 'nosniff').send(cover.bytes);
 }
+
+// GET /api/trails/:id/checkpoints
+// Waypoints of one visible trail, or 404 when the trail does not exist / is private.
+export async function getTrailWaypoints(req, res) {
+  const db = trailReader(req, res);
+  const trailId = req.params.id.toLowerCase();
+  const { data: trail, error } = await db.from('trails')
+    .select('id')
+    .eq('id', trailId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!trail) {
+    return res.status(404).json({ error: 'Trail not found' });
+  }
+  const waypoints = await getTrailCheckpoints(trailId, db);
+  return res.json({ trailId, waypoints });
+}
+
 // GET /api/trails/nearby?lat=...&lng=...&radius=...&limit=...
 // Trails passing near the position, closest first
 // (query already checked by validateNearbyQuery, in req.nearbyQuery)

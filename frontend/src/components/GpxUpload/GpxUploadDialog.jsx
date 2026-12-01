@@ -39,7 +39,23 @@ function queuedFile(file) {
     difficulty: '',
     isPublic: false,
     coverImage: null,
+    routeFeature: null,
+    waypoints: [],
     status: 'checking',
+  };
+}
+
+function gpxRouteFeature(features) {
+  const lines = features.flatMap(({ geometry }) =>
+    geometry.type === 'LineString' ? [geometry.coordinates] : geometry.coordinates
+  ).filter((line) => line.length >= 2);
+  if (!lines.length) return null;
+  return {
+    type: 'Feature',
+    properties: {},
+    geometry: lines.length === 1
+      ? { type: 'LineString', coordinates: lines[0] }
+      : { type: 'MultiLineString', coordinates: lines },
   };
 }
 
@@ -102,6 +118,7 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
           status: 'ready',
           name: trackName?.slice(0, 100) || entry.name,
           preview: gpxPreview(features),
+          routeFeature: gpxRouteFeature(features),
         });
       } catch (error) {
         update(entry.id, { status: 'invalid', error: error.message });

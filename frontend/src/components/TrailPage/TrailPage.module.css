@@ -210,6 +210,78 @@
   letter-spacing: -0.01em;
 }
 
+.routeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.routeHeader h2 {
+  margin: 0;
+}
+
+.waypointsPanel {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  background: var(--color-surface);
+}
+
+.waypointsActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+}
+
+.waypointsError {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-error);
+}
+
+.routeOutlineBtn,
+.routePrimaryBtn {
+  min-height: 2.4rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 10px;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.routeOutlineBtn {
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+
+.routeOutlineBtn:hover:not(:disabled) {
+  background: var(--color-primary-light);
+}
+
+.routePrimaryBtn {
+  color: var(--color-surface);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
+}
+
+.routePrimaryBtn:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.routeOutlineBtn:disabled,
+.routePrimaryBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .columns {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
