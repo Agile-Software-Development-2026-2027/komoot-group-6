@@ -22,6 +22,8 @@ const map = vi.hoisted(() => ({
 
 vi.mock('react-map-gl/maplibre', () => ({
   useMap: () => ({ current: map.instance }),
+  Marker: ({ children }) => <div data-testid="home-wp-marker">{children}</div>,
+  Popup: ({ children }) => <div data-testid="home-wp-popup">{children}</div>,
 }));
 vi.mock('../map/useLayerEvents.js', () => ({
   useLayerEvents: (_layer, events) => { map.onSelect = events.onClick; },
@@ -105,6 +107,28 @@ it('opens the GPX upload from the map toolbar', () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'Add GPX' }));
   expect(within(screen.getByRole('dialog', { name: 'Add GPX' })).getByText('Drop GPX files here')).toBeTruthy();
+});
+
+it('renders the selected trail waypoints on the home map and clears them on close', async () => {
+  getTrail.mockResolvedValueOnce({
+    ...routes[0],
+    properties: {
+      ...routes[0].properties,
+      waypoints: [
+        { id: 'wp-1', name: 'Fonte Chiara', description: 'Acqua potabile', kind: 'water', lng: 16.005, lat: 39.005 },
+      ],
+    },
+  });
+
+  render(<HomePage />);
+  fireEvent.click(await screen.findByRole('button', { name: 'First trail' }));
+
+  const pin = await screen.findByRole('button', { name: 'Fonte Chiara (Water)' });
+  fireEvent.click(pin);
+  expect(screen.getByText('Acqua potabile')).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close selected trail' }));
+  expect(screen.queryByRole('button', { name: 'Fonte Chiara (Water)' })).toBeNull();
 });
 
 it('shows the profile icon in the top-right, linking to the profile page', () => {

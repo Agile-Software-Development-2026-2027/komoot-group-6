@@ -23,6 +23,7 @@ vi.mock('react-map-gl/maplibre', () => ({
   Marker: ({ longitude, latitude, children }) => (
     <div data-testid="marker" data-position={`${longitude},${latitude}`}>{children}</div>
   ),
+  Popup: ({ children }) => <div data-testid="popup">{children}</div>,
   NavigationControl: () => null,
   ScaleControl: () => null,
   Source: ({ children }) => <>{children}</>,
@@ -83,6 +84,21 @@ describe('TrailMap', () => {
     expect(screen.queryByRole('img', { name: 'Start of the trail' })).toBeNull();
     expect(screen.queryByRole('img', { name: 'End of the trail' })).toBeNull();
     expect(screen.queryByRole('list', { name: 'Map legend' })).toBeNull();
+  });
+
+  it('renders trail waypoints on the route map', () => {
+    const trail = {
+      ...makeTrail(ROUTE),
+      properties: {
+        ...makeTrail(ROUTE).properties,
+        waypoints: [
+          { id: 'wp-1', name: 'Belvedere', description: 'Vista valle', kind: 'viewpoint', lng: 16.25, lat: 39.35 },
+        ],
+      },
+    };
+    render(<TrailMap trail={trail} />);
+
+    expect(screen.getByRole('button', { name: 'Belvedere (Viewpoint)' })).toBeTruthy();
   });
 
   it('centers on the start when the trail has no route (only a point)', () => {
