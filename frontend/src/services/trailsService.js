@@ -54,6 +54,7 @@ function toTrail(feature) {
     difficulty: CAI_TO_DIFFICULTY[props.difficulty] ?? props.difficulty ?? null,
     lengthM: props.lengthM,
     elevationGainM: props.ascentM,
+    estDurationMin: props.estDurationMin ?? null,
     distanceM: props.distanceM,
     start: toLngLat(feature?.geometry?.coordinates),
     imageUrl: props.imageUrl ?? null,

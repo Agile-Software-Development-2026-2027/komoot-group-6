@@ -14,6 +14,7 @@ import { BookmarkIcon, CheckIcon, ClimbIcon, ClockIcon, DistanceIcon, PinIcon } 
 import styles from './NearbyPanel.module.css';
 
 
+const MAX_DURATION_MIN = 2_147_483_647;
 const SAVE_LABELS = { save: 'Save', saving: 'Saving...', saved: 'Saved', removing: 'Removing...' };
 
 // Message read by screen readers after a click on the bookmark (it is not shown on screen:
@@ -103,9 +104,13 @@ export default function TrailCard({
   const [completionError, setCompletionError] = useState('');
   const durationDialog = useRef(null);
   const durationTitle = useId();
+  const durationHint = durationTitle + '-estimate';
   const [localDone, setLocalDone] = useState(null);
   const [failedImage, setFailedImage] = useState(null);
   const imageUrl = useTrailCover(trail, authFetch);
+  const estimatedDuration = trail.estDurationMin ?? estimateDurationMin(trail.lengthM, trail.elevationGainM);
+  const canSuggestDuration = Number.isInteger(estimatedDuration)
+    && estimatedDuration > 0 && estimatedDuration <= MAX_DURATION_MIN;
 
   // Until the user clicks, the profile decides:
   // so the bookmark fills in even when the saved list arrives after the card
@@ -157,13 +162,14 @@ export default function TrailCard({
     form.reset();
     dialog.showModal();
     form.elements.minutes.focus();
+    form.elements.minutes.select();
   }
 
   function handleDurationSubmit(event) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
     const durationMin = Number(fields.get('hours')) * 60 + Number(fields.get('minutes'));
-    if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > 2_147_483_647) {
+    if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > MAX_DURATION_MIN) {
       setCompletionError('Enter a duration of at least one minute.');
       return;
     }
@@ -245,7 +251,7 @@ export default function TrailCard({
         </div>
         <div title="Estimated time">
           <dt className="visually-hidden">Estimated time</dt>
-          <dd><ClockIcon />{formatDuration(estimateDurationMin(trail.lengthM, trail.elevationGainM))}</dd>
+          <dd><ClockIcon />{formatDuration(estimatedDuration)}</dd>
         </div>
         <div title="Length">
           <dt className="visually-hidden">Length</dt>
@@ -315,6 +321,7 @@ export default function TrailCard({
           ref={durationDialog}
           className={`${formStyles.dialog} ${styles.durationDialog}`}
           aria-labelledby={durationTitle}
+          aria-describedby={canSuggestDuration ? durationHint : undefined}
           onCancel={(event) => { if (actionLoading) event.preventDefault(); }}
         >
           <form onSubmit={handleDurationSubmit}>
@@ -322,15 +329,34 @@ export default function TrailCard({
               <div>
                 <h2 id={durationTitle}>Complete trail</h2>
                 <p className={styles.durationTrail}>{trail.name}</p>
+                {canSuggestDuration && (
+                  <p id={durationHint} className={styles.durationTrail}>Estimated time · {formatDuration(estimatedDuration)}</p>
+                )}
               </div>
             </header>
             <div className={formStyles.body}>
               <fieldset className={`${formStyles.pair} ${styles.durationFields}`} disabled={actionLoading}>
                 <label className={formStyles.field}>
-                  Hours <input name="hours" type="number" min="0" inputMode="numeric" placeholder="0" />
+                  Hours
+                  <input
+                    name="hours"
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    placeholder="0"
+                    defaultValue={canSuggestDuration ? Math.floor(estimatedDuration / 60) : ''}
+                  />
                 </label>
                 <label className={formStyles.field}>
-                  Minutes <input name="minutes" type="number" min="0" inputMode="numeric" placeholder="00" />
+                  Minutes
+                  <input
+                    name="minutes"
+                    type="number"
+                    min="0"
+                    inputMode="numeric"
+                    placeholder="00"
+                    defaultValue={canSuggestDuration ? estimatedDuration % 60 : ''}
+                  />
                 </label>
               </fieldset>
               {completionAlert}

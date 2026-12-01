@@ -199,6 +199,8 @@ test('marking a hike as completed: Mark as completed → Completing... → Compl
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
 
   openDurationDialog();
+  expect(screen.getByRole('spinbutton', { name: 'Hours' })).toHaveValue(3);
+  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue(15);
   expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveFocus();
   expect(onComplete).not.toHaveBeenCalled();
   fireEvent.change(screen.getByRole('spinbutton', { name: 'Hours' }), { target: { value: 1 } });
@@ -214,11 +216,13 @@ test('marking a hike as completed: Mark as completed → Completing... → Compl
   expect(screen.getByRole('button', { name: 'Completed Sentiero del Crati' })).not.toBeDisabled();
 });
 
-test('requires a duration before saving and lets the user cancel', () => {
+test('starts with empty fields when it cannot suggest a duration', () => {
   const onComplete = vi.fn();
-  render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
+  render(<TrailCard trail={{ ...TRAIL, lengthM: null }} onSave={vi.fn()} onComplete={onComplete} />);
 
   openDurationDialog();
+  expect(screen.getByRole('spinbutton', { name: 'Hours' })).toHaveValue(null);
+  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue(null);
   fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
   expect(screen.getByRole('alert')).toHaveTextContent('at least one minute');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

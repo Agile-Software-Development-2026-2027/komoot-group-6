@@ -40,7 +40,7 @@ vi.mock('../../context/useAuth.js', () => ({
 }));
 
 const TRAILS = [
-  { id: 't1', name: 'Sentiero del Crati', difficulty: 'easy', lengthM: 8400, elevationGainM: 320, distanceM: 850, start: [16.24, 39.37] },
+  { id: 't1', name: 'Sentiero del Crati', difficulty: 'easy', lengthM: 8400, elevationGainM: 320, estDurationMin: 95, distanceM: 850, start: [16.24, 39.37] },
   { id: 't2', name: 'Monte Cocuzzo', difficulty: 'hard', lengthM: 14200, elevationGainM: 1150, distanceM: 6300, start: [16.3, 39.4] },
 ];
 
@@ -121,7 +121,7 @@ test('searches around the map center with the default radius and shows the cards
   expect(within(cards[0]).getByRole('heading', { name: 'Sentiero del Crati' })).toBeInTheDocument();
   expect(cards[0]).toHaveTextContent('850 m away');
   expect(cards[0]).toHaveTextContent('Easy');
-  expect(cards[0]).toHaveTextContent('2:38 h');
+  expect(within(cards[0]).getByTitle('Estimated time')).toHaveTextContent('1:35 h');
   expect(cards[1]).toHaveTextContent('14.2 km');
   expect(cards[1]).toHaveTextContent('1150 m');
 });
@@ -217,7 +217,6 @@ test('the bookmark saves the trail to the profile', async () => {
 
 async function completeCratiTrail() {
   fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
-  fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes' }), { target: { value: '95' } });
   fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
   await act(() => vi.advanceTimersByTimeAsync(0));
 }
