@@ -1,14 +1,14 @@
 import { Router } from 'express';
 import { validateBbox, validateTrailId, validateNearbyQuery } from '../middlewares/validateTrailQuery.js';
 import { validateLeaderboardQuery } from '../middlewares/validateLeaderboardQuery.js';
-import { listTrails, getTrail, getTrailCover, nearbyTrails } from '../controllers/trailsController.js';
+import { listTrails, getTrail, getTrailCover, getTrailWaypoints, nearbyTrails } from '../controllers/trailsController.js';
 import { getTrailLikes, likeTrail, unlikeTrail } from '../controllers/likesController.js';
 import { deleteTrailComment, getTrailComments, postTrailComment } from '../controllers/trailCommentsController.js';
 import { getTrailLeaderboard } from '../controllers/leaderboardController.js';
 import { requireAuth, requireAuthIfPresent } from '../middlewares/requireAuth.js';
 import { uploadTrailGpx } from '../middlewares/uploadGpx.js';
 import { readGpx } from '../controllers/gpxController.js';
-import { changeTrailVisibility, createUploadedTrail } from '../controllers/uploadedTrailsController.js';
+import { changeTrailVisibility, createUploadedTrail, updateTrailWaypoints } from '../controllers/uploadedTrailsController.js';
 
 const router = Router();
 
@@ -21,6 +21,8 @@ router.post('/', requireAuth, uploadTrailGpx, readGpx, createUploadedTrail);
 router.get('/nearby', validateNearbyQuery, requireAuthIfPresent, nearbyTrails);
 router.get('/:id', validateTrailId, requireAuthIfPresent, getTrail);
 router.get('/:id/cover', validateTrailId, requireAuthIfPresent, getTrailCover);
+router.get('/:id/checkpoints', validateTrailId, requireAuthIfPresent, getTrailWaypoints);
+router.put('/:id/checkpoints', requireAuth, validateTrailId, updateTrailWaypoints);
 router.patch('/:id/visibility', requireAuth, validateTrailId, changeTrailVisibility);
 
 router.get('/:id/comments', validateTrailId, requireAuthIfPresent, getTrailComments);

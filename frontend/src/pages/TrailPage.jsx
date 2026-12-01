@@ -8,6 +8,7 @@ import TrailMap from '../components/TrailPage/TrailMap.jsx';
 import TrailShare from '../components/TrailPage/TrailShare.jsx';
 import TrailStart from '../components/TrailPage/TrailStart.jsx';
 import TrailStats from '../components/TrailPage/TrailStats.jsx';
+import TrailWaypointsPanel from '../components/TrailPage/TrailWaypointsPanel.jsx';
 import { ChevronLeftIcon } from '../components/TrailPage/icons.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { useTrailCover } from '../hooks/useTrailCover.js';
@@ -41,6 +42,7 @@ export default function TrailPage() {
 function TrailContent({ id, onRetry }) {
   const { isAuthenticated, user, authFetch } = useAuth();
   const [state, setState] = useState({ status: 'loading' });
+  const [editingWaypoints, setEditingWaypoints] = useState(false);
   const loadedFeature = state.feature;
   const coverUrl = useTrailCover(loadedFeature?.properties, isAuthenticated ? authFetch : undefined);
   const feature = useMemo(() => {
@@ -114,6 +116,9 @@ function TrailContent({ id, onRetry }) {
       ascentM: trail.ascentM,
       descentM: trail.descentM,
     };
+  const isRoute = feature.geometry?.type === 'LineString' || feature.geometry?.type === 'MultiLineString';
+  const canEditWaypoints = isAuthenticated && Boolean(trail.isOwner) && isRoute;
+
   return (
     <article className={styles.content}>
       {/* The share action uses the hike recap once this trail is completed. */}
@@ -136,13 +141,46 @@ function TrailContent({ id, onRetry }) {
         <p className={styles.summary}>{trailSummary(trail, durationMin, loop)}</p>
       </div>
 
-     <section
-  className={styles.mapSection}
-  aria-labelledby="trail-route"
->
-  <h2 id="trail-route">Route</h2>
-  <TrailMap trail={feature} />
-</section>
+      <section
+        className={styles.mapSection}
+        aria-labelledby="trail-route"
+      >
+        <div className={styles.routeHeader}>
+          <h2 id="trail-route">Route</h2>
+          {canEditWaypoints && (
+            <button
+              type="button"
+              className={styles.routeOutlineBtn}
+              onClick={() => setEditingWaypoints((current) => !current)}
+            >
+              {editingWaypoints ? 'Back to map' : 'Edit waypoints'}
+            </button>
+          )}
+        </div>
+        {editingWaypoints && canEditWaypoints ? (
+          <TrailWaypointsPanel
+            feature={feature}
+            authFetch={authFetch}
+            onCancel={() => setEditingWaypoints(false)}
+            onSaved={(savedWaypoints) => {
+              setState((current) => (
+                current.feature
+                  ? {
+                    ...current,
+                    feature: {
+                      ...current.feature,
+                      properties: { ...current.feature.properties, waypoints: savedWaypoints },
+                    },
+                  }
+                  : current
+              ));
+              setEditingWaypoints(false);
+            }}
+          />
+        ) : (
+          <TrailMap trail={feature} />
+        )}
+      </section>
 
 {/* Elevation profile */}
 <div className={styles.elevationSection}>

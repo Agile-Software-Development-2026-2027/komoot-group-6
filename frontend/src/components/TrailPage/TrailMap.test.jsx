@@ -23,6 +23,7 @@ vi.mock('react-map-gl/maplibre', () => ({
   Marker: ({ longitude, latitude, children }) => (
     <div data-testid="marker" data-position={`${longitude},${latitude}`}>{children}</div>
   ),
+  Popup: ({ children }) => <div data-testid="popup">{children}</div>,
   NavigationControl: () => null,
   ScaleControl: () => null,
   Source: ({ children }) => <>{children}</>,
@@ -76,23 +77,28 @@ describe('TrailMap', () => {
     expect(mock.layers[0].paint['line-color']).toBe('#ffffff');
   });
 
-  it('marks start and end of a one-way route', () => {
+  it('does not render start/end markers or the start/end legend', () => {
     render(<TrailMap trail={makeTrail(ROUTE)} />);
 
-    const positions = screen.getAllByTestId('marker').map((marker) => marker.dataset.position);
-    // End first (drawn below), then start
-    expect(positions).toEqual(['16.21,39.37', '16.23,39.36']);
-    expect(screen.getByRole('img', { name: 'Start of the trail' })).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'End of the trail' })).toBeTruthy();
-    expect(screen.getByRole('list', { name: 'Map legend' }).textContent).toBe('StartEnd');
+    expect(screen.queryByTestId('marker')).toBeNull();
+    expect(screen.queryByRole('img', { name: 'Start of the trail' })).toBeNull();
+    expect(screen.queryByRole('img', { name: 'End of the trail' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Map legend' })).toBeNull();
   });
 
-  it('shows only the start marker for a loop', () => {
-    const loop = { type: 'LineString', coordinates: [[16.23, 39.36], [16.25, 39.35], [16.2301, 39.3601]] };
-    render(<TrailMap trail={makeTrail(loop)} />);
+  it('renders trail waypoints on the route map', () => {
+    const trail = {
+      ...makeTrail(ROUTE),
+      properties: {
+        ...makeTrail(ROUTE).properties,
+        waypoints: [
+          { id: 'wp-1', name: 'Belvedere', description: 'Vista valle', kind: 'viewpoint', lng: 16.25, lat: 39.35 },
+        ],
+      },
+    };
+    render(<TrailMap trail={trail} />);
 
-    expect(screen.getAllByTestId('marker')).toHaveLength(1);
-    expect(screen.queryByRole('img', { name: 'End of the trail' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Belvedere (Viewpoint)' })).toBeTruthy();
   });
 
   it('centers on the start when the trail has no route (only a point)', () => {

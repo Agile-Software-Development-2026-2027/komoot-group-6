@@ -5,7 +5,14 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import App from '../App.jsx';
 import { ApiError } from '../services/api.js';
-import { deleteTrailComment, getCompletedTrails, getTrail, getTrailComments, postTrailComment } from '../services/trailsService.js';
+import {
+  deleteTrailComment,
+  getCompletedTrails,
+  getTrail,
+  getTrailComments,
+  postTrailComment,
+  updateTrailWaypoints,
+} from '../services/trailsService.js';
 import TrailPage from './TrailPage.jsx';
 
 vi.mock('../services/trailsService.js', async (importOriginal) => ({
@@ -15,8 +22,12 @@ vi.mock('../services/trailsService.js', async (importOriginal) => ({
   deleteTrailComment: vi.fn(),
   getTrailComments: vi.fn(),
   postTrailComment: vi.fn(),
+  updateTrailWaypoints: vi.fn(),
   // Likes (SCRUM-15): 12 by default, not yet liked by the user
   getTrailLikes: vi.fn(() => Promise.resolve({ count: 12, liked: false })),
+}));
+vi.mock('../components/GpxUpload/GpxWaypointMap.jsx', () => ({
+  default: () => <div data-testid="gpx-waypoint-map" />,
 }));
 vi.mock('../context/useAuth.js', () => ({ useAuth: () => auth }));
 
@@ -276,5 +287,74 @@ describe('TrailPage', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Anello del Campus UniCal' })).toBeTruthy();
     expect(getTrail).toHaveBeenCalledTimes(2);
+  });
+
+  it('lets the trail owner edit and save waypoints in the Route section, and hides the button for others', async () => {
+    getTrail.mockResolvedValueOnce(FEATURE);
+    renderPage();
+    await screen.findByRole('heading', { level: 1, name: 'Anello del Campus UniCal' });
+    expect(screen.queryByRole('button', { name: 'Edit waypoints' })).toBeNull();
+    cleanup();
+
+    getTrail.mockResolvedValueOnce({
+      ...FEATURE,
+      properties: { ...FEATURE.properties, isOwner: true, waypoints: [] },
+    });
+    updateTrailWaypoints.mockResolvedValueOnce({
+      trailId: TRAIL_ID,
+      waypoints: [{ id: 'cp-1', kind: 'lake', name: 'Lago Blu', description: '', lng: 16.2275, lat: 39.359 }],
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit waypoints' }));
+    expect(screen.getByTestId('gpx-waypoint-map')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Lake' }));
+    fireEvent.change(screen.getByLabelText('Waypoint name'), { target: { value: 'Lago Blu' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add waypoint' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save waypoints' }));
+
+    await waitFor(() => expect(updateTrailWaypoints).toHaveBeenCalledTimes(1));
+    expect(await screen.findByTestId('trail-map')).toBeTruthy();
+  });
+
+  it('commits a pending waypoint edit on Save waypoints and blocks incomplete drafts', async () => {
+    getTrail.mockResolvedValueOnce({
+      ...FEATURE,
+      properties: {
+        ...FEATURE.properties,
+        isOwner: true,
+        waypoints: [
+          { id: 'cp-1', kind: 'water', name: 'Fonte Vecchia', description: '', lng: 16.2275, lat: 39.359 },
+        ],
+      },
+    });
+    updateTrailWaypoints.mockResolvedValueOnce({
+      trailId: TRAIL_ID,
+      waypoints: [
+        { id: 'cp-1', kind: 'water', name: 'Fonte Rinnovata', description: 'Acqua fresca', lng: 16.2275, lat: 39.359 },
+      ],
+    });
+
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit waypoints' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit waypoint Fonte Vecchia' }));
+
+    // Incomplete draft (cleared name) should block save with an alert instead of discarding
+    fireEvent.change(screen.getByLabelText('Waypoint name'), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save waypoints' }));
+    expect(screen.getByRole('alert').textContent).toMatch(/Enter a waypoint name/);
+    expect(updateTrailWaypoints).not.toHaveBeenCalled();
+
+    // Valid pending edit is committed automatically on Save waypoints without clicking Update waypoint
+    fireEvent.change(screen.getByLabelText('Waypoint name'), { target: { value: 'Fonte Rinnovata' } });
+    fireEvent.change(screen.getByLabelText('Description (optional)'), { target: { value: 'Acqua fresca' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save waypoints' }));
+
+    await waitFor(() => expect(updateTrailWaypoints).toHaveBeenCalledWith(
+      auth.authFetch,
+      TRAIL_ID,
+      [expect.objectContaining({ id: 'cp-1', name: 'Fonte Rinnovata', description: 'Acqua fresca' })]
+    ));
   });
 });

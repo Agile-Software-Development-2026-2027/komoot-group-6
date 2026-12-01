@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { PlusIcon } from '../NearbyPanel/icons.jsx';
+import WaypointEditor from './WaypointEditor.jsx';
 import styles from './GpxUploadDialog.module.css';
 
 const ACTIVITIES = [
@@ -98,6 +99,12 @@ export default function TrailUploadFields({ trail, disabled, onChange, onPhoto }
           {trail.isPublic ? 'Anyone can see this trail.' : 'Only you can see this trail.'}
         </span>
       </div>
+      <WaypointEditor
+        routeFeature={trail.routeFeature}
+        waypoints={trail.waypoints}
+        disabled={disabled}
+        onChange={(waypoints) => onChange({ waypoints })}
+      />
     </fieldset>
   );
 }

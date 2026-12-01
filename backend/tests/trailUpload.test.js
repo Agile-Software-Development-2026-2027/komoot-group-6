@@ -37,6 +37,8 @@ const findUpload = vi.fn();
 const savedUpload = vi.fn();
 const update = vi.fn();
 const rpc = vi.fn();
+const checkpointsInsert = vi.fn();
+const checkpointsExisting = vi.fn();
 let coversDir;
 
 function coverPath() {
@@ -58,13 +60,20 @@ beforeEach(async () => {
   vi.stubEnv('TRAIL_COVERS_DIR', coversDir);
   supabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null });
   const lookup = { eq: vi.fn().mockReturnThis(), maybeSingle: findUpload };
+  const checkpointsLookup = { eq: vi.fn().mockReturnThis(), limit: checkpointsExisting };
   supabaseAsUser.mockReturnValue({
-    from: () => ({ upsert, update, select: () => lookup }),
+    from: (table) => (table === 'checkpoints'
+      ? { select: () => checkpointsLookup, insert: checkpointsInsert }
+      : { upsert, update, select: () => lookup }),
     rpc,
   });
   upsert.mockReturnValue({ select: () => ({ maybeSingle: savedUpload }) });
   findUpload.mockResolvedValue({ data: null, error: null });
   savedUpload.mockResolvedValue({ data: { id: UPLOAD_ID }, error: null });
+  checkpointsExisting.mockResolvedValue({ data: [], error: null });
+  checkpointsInsert.mockReturnValue({
+    select: vi.fn().mockResolvedValue({ data: [], error: null }),
+  });
 });
 
 afterEach(async () => {
@@ -185,4 +194,73 @@ it('reports a missing visibility migration before writing a local photo', async 
   findUpload.mockResolvedValue({ data: null, error: { code: '42703' } });
   expect((await upload()).status).toBe(503);
   expect(await readdir(coversDir)).toEqual([]);
+});
+
+it('saves validated waypoints along with the uploaded GPX trail', async () => {
+  const waypoints = [
+    { name: 'Belvedere', description: 'Vista sul lago', kind: 'viewpoint', lng: 16.205, lat: 39.305 },
+    { name: 'Chiosco', description: '', kind: 'bar', lng: 16.208, lat: 39.309 },
+  ];
+  checkpointsInsert.mockReturnValue({
+    select: vi.fn().mockResolvedValue({
+      data: [
+        { id: 'cp-1', name: 'Belvedere', description: 'Vista sul lago', kind: 'viewpoint', position: 0, elevation_m: null },
+        { id: 'cp-2', name: 'Chiosco', description: null, kind: 'bar', position: 1, elevation_m: null },
+      ],
+      error: null,
+    }),
+  });
+
+  const res = await upload({ waypoints: JSON.stringify(waypoints) });
+  expect(res.status).toBe(201);
+  expect(checkpointsInsert).toHaveBeenCalledWith([
+    {
+      trail_id: UPLOAD_ID,
+      name: 'Belvedere',
+      description: 'Vista sul lago',
+      kind: 'viewpoint',
+      position: 0,
+      location: 'SRID=4326;POINT(16.205 39.305)',
+      elevation_m: null,
+    },
+    {
+      trail_id: UPLOAD_ID,
+      name: 'Chiosco',
+      description: null,
+      kind: 'bar',
+      position: 1,
+      location: 'SRID=4326;POINT(16.208 39.309)',
+      elevation_m: null,
+    },
+  ]);
+  expect(res.body.properties.waypoints).toEqual([
+    { id: 'cp-1', name: 'Belvedere', description: 'Vista sul lago', kind: 'viewpoint', position: 0, elevationM: null, lng: 16.205, lat: 39.305 },
+    { id: 'cp-2', name: 'Chiosco', description: null, kind: 'bar', position: 1, elevationM: null, lng: 16.208, lat: 39.309 },
+  ]);
+});
+
+it('rejects invalid waypoints before staging a photo or inserting the trail', async () => {
+  const tooMany = Array.from({ length: 6 }, (_, i) => ({
+    name: `Point ${i + 1}`, kind: 'water', lng: 16.2, lat: 39.3,
+  }));
+  const res = await upload({ waypoints: JSON.stringify(tooMany) });
+  expect(res.status).toBe(400);
+  expect(res.body.error).toContain('5 waypoints');
+  expect(upsert).not.toHaveBeenCalled();
+  expect(checkpointsInsert).not.toHaveBeenCalled();
+  expect(await readdir(coversDir)).toEqual([]);
+});
+
+it('does not duplicate waypoints on an idempotent retry when checkpoints already exist', async () => {
+  findUpload.mockResolvedValue({ data: { id: UPLOAD_ID, is_public: false }, error: null });
+  checkpointsExisting.mockResolvedValue({ data: [{ id: 'cp-1' }], error: null });
+  rpc.mockResolvedValueOnce({ data: [{ id: UPLOAD_ID, name: 'Saved trail', lng: 16.2, lat: 39.3 }], error: null })
+    .mockResolvedValueOnce({ data: [{ id: 'cp-1', name: 'Fonte', description: null, kind: 'water', position: 0, elevation_m: null, lng: 16.2, lat: 39.3 }], error: null });
+
+  const res = await upload({
+    waypoints: JSON.stringify([{ name: 'Fonte', kind: 'water', lng: 16.2, lat: 39.3 }]),
+  });
+  expect(res.status).toBe(200);
+  expect(checkpointsInsert).not.toHaveBeenCalled();
+  expect(res.body.properties.waypoints).toHaveLength(1);
 });
