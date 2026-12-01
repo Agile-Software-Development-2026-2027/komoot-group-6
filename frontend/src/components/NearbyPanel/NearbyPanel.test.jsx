@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
+import { COMPLETION_BANNER_MS } from '../../config/ui.config.js';
 import { ApiError } from '../../services/api.js';
 import NearbyPanel from './NearbyPanel.jsx';
 
@@ -19,6 +20,11 @@ import NearbyPanel from './NearbyPanel.jsx';
 // 11 With a logged-in user, trails already saved in the profile have a filled bookmark
 // 12 Clicking the filled bookmark removes the trail from the saved ones
 
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+}
+
 const mock = vi.hoisted(() => ({ map: null, authFetch: null, user: null }));
 
 vi.mock('react-map-gl/maplibre', () => ({
@@ -34,7 +40,7 @@ vi.mock('../../context/useAuth.js', () => ({
 }));
 
 const TRAILS = [
-  { id: 't1', name: 'Sentiero del Crati', difficulty: 'easy', lengthM: 8400, elevationGainM: 320, distanceM: 850, start: [16.24, 39.37] },
+  { id: 't1', name: 'Sentiero del Crati', difficulty: 'easy', lengthM: 8400, elevationGainM: 320, estDurationMin: 95, distanceM: 850, start: [16.24, 39.37] },
   { id: 't2', name: 'Monte Cocuzzo', difficulty: 'hard', lengthM: 14200, elevationGainM: 1150, distanceM: 6300, start: [16.3, 39.4] },
 ];
 
@@ -95,6 +101,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 test('searches around the map center with the default radius and shows the cards', async () => {
@@ -114,7 +121,7 @@ test('searches around the map center with the default radius and shows the cards
   expect(within(cards[0]).getByRole('heading', { name: 'Sentiero del Crati' })).toBeInTheDocument();
   expect(cards[0]).toHaveTextContent('850 m away');
   expect(cards[0]).toHaveTextContent('Easy');
-  expect(cards[0]).toHaveTextContent('2:38 h');
+  expect(within(cards[0]).getByTitle('Estimated time')).toHaveTextContent('1:35 h');
   expect(cards[1]).toHaveTextContent('14.2 km');
   expect(cards[1]).toHaveTextContent('1150 m');
 });
@@ -206,6 +213,78 @@ test('the bookmark saves the trail to the profile', async () => {
   });
   expect(screen.getByRole('button', { name: 'Saved Sentiero del Crati' })).toBeInTheDocument();
   expect(screen.getByText('Trail saved')).toBeInTheDocument();
+});
+
+async function completeCratiTrail() {
+  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+}
+
+test('shows the earned points immediately, then the new level and total until the banner expires', async () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  const { rerender } = render(<NearbyPanel />);
+  await waitForSearch();
+  let resolvePoints;
+  mock.authFetch
+    .mockResolvedValueOnce({ pointsEarned: 36, level: 2, levelName: 'Hiker', levelUp: true })
+    .mockImplementationOnce(() => new Promise((resolve) => { resolvePoints = resolve; }));
+
+  await completeCratiTrail();
+
+  const banner = screen.getByRole('complementary', { name: 'Trail completion' });
+  expect(banner).toHaveTextContent('Level up!');
+  expect(banner).toHaveTextContent('+36 pts');
+  expect(banner).toHaveTextContent('Level 2 · Hiker');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(mock.authFetch).toHaveBeenCalledWith('/profile/completed-trails', {
+    method: 'POST',
+    body: { trailId: 't1', durationMin: 95 },
+  });
+  expect(mock.authFetch).toHaveBeenCalledWith('/profile/points');
+
+  rerender(<NearbyPanel isOpen={false} />);
+  await act(async () => resolvePoints({
+    totalPoints: 116,
+    level: { number: 2, name: 'Hiker', minPoints: 100, nextLevelPoints: 200, nextLevelName: 'Explorer' },
+  }));
+  expect(banner).toHaveTextContent('116/200 pts');
+  expect(within(banner).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '16');
+
+  await act(() => vi.advanceTimersByTimeAsync(COMPLETION_BANNER_MS));
+  expect(banner).not.toBeInTheDocument();
+});
+
+test('keeps the completion banner when loading the point total fails and dismisses it on undo', async () => {
+  render(<NearbyPanel />);
+  await waitForSearch();
+  mock.authFetch
+    .mockResolvedValueOnce({ pointsEarned: 45, level: 1, levelName: 'Walker', levelUp: false })
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(null);
+
+  await completeCratiTrail();
+
+  const banner = screen.getByRole('complementary', { name: 'Trail completion' });
+  expect(banner).toHaveTextContent('Trail completed');
+  expect(banner).toHaveTextContent('+45 pts');
+  expect(banner).toHaveTextContent('Level 1 · Walker');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Completed Sentiero del Crati' }));
+  await act(() => vi.advanceTimersByTimeAsync(0));
+  expect(banner).not.toBeInTheDocument();
+});
+
+test('does not celebrate a duplicate completion', async () => {
+  render(<NearbyPanel />);
+  await waitForSearch();
+  mock.authFetch.mockRejectedValueOnce(new ApiError('Trail already completed', 409));
+
+  await completeCratiTrail();
+
+  expect(screen.queryByRole('complementary', { name: 'Trail completion' })).not.toBeInTheDocument();
+  expect(mock.authFetch).not.toHaveBeenCalledWith('/profile/points');
+  expect(screen.getByRole('button', { name: 'Completed Sentiero del Crati' })).toBeInTheDocument();
 });
 
 test('with a logged-in user, trails already saved in the profile show the full bookmark', async () => {
