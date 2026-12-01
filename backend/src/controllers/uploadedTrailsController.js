@@ -1,8 +1,10 @@
 import { supabaseAsUser } from '../config/supabase.js';
 import { MAX_COVER_BYTES } from '../config/gpx.config.js';
 import { UUID_RE } from '../middlewares/validateTrailQuery.js';
+import { isMissingCheckpointsMigration, saveTrailCheckpoints } from '../services/checkpointsService.js';
 import { discardTrailCover, publishTrailCover, stageTrailCover } from '../services/trailCovers.js';
 import { getTrailById, isMissingColumn, toTrailFeature } from '../services/trailsService.js';
+import { parseWaypoints } from '../utils/validateWaypoints.js';
 
 const TRAIL_TYPES = ['hiking', 'alpine', 'via_ferrata', 'trail_running'];
 const DIFFICULTIES = ['T', 'E', 'EE', 'EEA'];
@@ -34,8 +36,18 @@ function findOwnedUpload(db, id, ownerId) {
     .maybeSingle();
 }
 
-async function sendExistingUpload(res, db, upload) {
+async function sendExistingUpload(res, db, upload, waypoints) {
   await publishTrailCover(upload.image_url);
+  if (waypoints.length > 0) {
+    try {
+      await saveTrailCheckpoints(upload.id, waypoints, db, { skipIfPresent: true });
+    } catch (error) {
+      if (isMissingCheckpointsMigration(error)) {
+        return res.status(503).json({ error: 'Waypoints are waiting for the database migration.' });
+      }
+      throw error;
+    }
+  }
   const trail = await getTrailById(upload.id, db);
   if (!trail) return res.status(404).json({ error: 'Trail not found' });
   return res.json({ ...trail, geometry: { type: 'Point', coordinates: trail.properties.startPoint } });
@@ -76,6 +88,10 @@ export async function createUploadedTrail(req, res) {
   if (!validJpeg(cover)) {
     return res.status(400).json({ error: 'Choose a valid JPEG cover photo up to 512 KB.' });
   }
+  const { waypoints, error: waypointsError } = parseWaypoints(req.body.waypoints);
+  if (waypointsError) {
+    return res.status(400).json({ error: waypointsError });
+  }
 
   const ownerId = req.user.id;
   const db = supabaseAsUser(req.token);
@@ -104,7 +120,7 @@ export async function createUploadedTrail(req, res) {
     return res.status(503).json({ error: 'GPX uploads are waiting for the database migration.' });
   }
   if (lookupError) throw lookupError;
-  if (existing) return sendExistingUpload(res, db, existing);
+  if (existing) return sendExistingUpload(res, db, existing, waypoints);
 
   // Each attempt stages its own photo. The row selects which file is used.
   row.image_url = await stageTrailCover(trailId, ownerId, cover.buffer);
@@ -133,11 +149,24 @@ export async function createUploadedTrail(req, res) {
     const { data: ownTrail, error: readError } = await findOwnedUpload(db, trailId, ownerId);
     if (readError) throw readError;
     if (!ownTrail) return res.status(409).json({ error: 'This upload id is already in use.' });
-    return sendExistingUpload(res, db, ownTrail);
+    return sendExistingUpload(res, db, ownTrail, waypoints);
   }
 
   await publishTrailCover(row.image_url);
-  return res.status(201).json(toTrailFeature({ ...row, lng, lat }));
+  let savedWaypoints = [];
+  if (waypoints.length > 0) {
+    try {
+      savedWaypoints = await saveTrailCheckpoints(trailId, waypoints, db, { skipIfPresent: true });
+    } catch (checkpointError) {
+      if (isMissingCheckpointsMigration(checkpointError)) {
+        return res.status(503).json({ error: 'Waypoints are waiting for the database migration.' });
+      }
+      throw checkpointError;
+    }
+  }
+  const feature = toTrailFeature({ ...row, lng, lat });
+  if (savedWaypoints.length > 0) feature.properties.waypoints = savedWaypoints;
+  return res.status(201).json(feature);
 }
 
 export async function listUploadedTrails(req, res) {

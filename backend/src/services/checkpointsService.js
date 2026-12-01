@@ -1,0 +1,59 @@
+export function isMissingCheckpointsMigration(error) {
+  return error?.code === '42P01'
+    || error?.code === 'PGRST205'
+    || error?.code === '42703'
+    || error?.code === 'PGRST204'
+    || (error?.code === '23514' && error.message?.includes('checkpoints_kind_check'));
+}
+
+export function toCheckpointRows(trailId, waypoints) {
+  return waypoints.map((wp, index) => ({
+    trail_id: trailId,
+    name: wp.name,
+    description: wp.description ?? null,
+    kind: wp.kind,
+    position: wp.position ?? index,
+    location: `SRID=4326;POINT(${wp.lng} ${wp.lat})`,
+    elevation_m: wp.elevationM ?? null,
+  }));
+}
+
+export function toWaypoint(row, fallbackCoordinates = null) {
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description ?? null,
+    kind: row.kind ?? 'waypoint',
+    position: row.position ?? 0,
+    elevationM: row.elevation_m ?? null,
+    lng: row.lng ?? fallbackCoordinates?.lng ?? null,
+    lat: row.lat ?? fallbackCoordinates?.lat ?? null,
+  };
+}
+
+/**
+ * Inserts the validated waypoints of an uploaded trail into public.checkpoints.
+ * When skipIfPresent is true (used on idempotent retries), existing rows for the
+ * same trail are preserved instead of inserted a second time.
+ */
+export async function saveTrailCheckpoints(trailId, waypoints, db, { skipIfPresent = false } = {}) {
+  if (!waypoints?.length) return [];
+
+  if (skipIfPresent) {
+    const { data: existing, error: checkError } = await db.from('checkpoints')
+      .select('id')
+      .eq('trail_id', trailId)
+      .limit(1);
+    if (checkError) throw checkError;
+    if (existing?.length) return [];
+  }
+
+  const rows = toCheckpointRows(trailId, waypoints);
+  const { data, error } = await db.from('checkpoints')
+    .insert(rows)
+    .select('id, name, description, kind, position, elevation_m');
+  if (error) throw error;
+
+  const saved = data ?? [];
+  return saved.map((row, index) => toWaypoint(row, waypoints[row.position ?? index] ?? waypoints[index]));
+}
