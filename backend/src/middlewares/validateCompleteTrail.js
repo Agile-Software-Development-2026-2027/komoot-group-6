@@ -1,4 +1,4 @@
-const MAX_DURATION_MIN = 2_147_483_647; // PostgreSQL integer limit.
+const MAX_DURATION_MIN = 99 * 60 + 59;
 
 export function validateCompleteTrail(req, res, next) {
   const { trailId, durationMin } = req.body ?? {};

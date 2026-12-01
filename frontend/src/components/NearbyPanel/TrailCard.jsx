@@ -14,7 +14,9 @@ import { BookmarkIcon, CheckIcon, ClimbIcon, ClockIcon, DistanceIcon, PinIcon } 
 import styles from './NearbyPanel.module.css';
 
 
-const MAX_DURATION_MIN = 2_147_483_647;
+const MAX_HOURS = 99;
+const MAX_MINUTES = 59;
+const MAX_DURATION_MIN = MAX_HOURS * 60 + MAX_MINUTES;
 const SAVE_LABELS = { save: 'Save', saving: 'Saving...', saved: 'Saved', removing: 'Removing...' };
 
 // Message read by screen readers after a click on the bookmark (it is not shown on screen:
@@ -167,9 +169,12 @@ export default function TrailCard({
 
   function handleDurationSubmit(event) {
     event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    if (!form.reportValidity()) return;
+
+    const fields = new FormData(form);
     const durationMin = Number(fields.get('hours')) * 60 + Number(fields.get('minutes'));
-    if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > MAX_DURATION_MIN) {
+    if (durationMin < 1) {
       setCompletionError('Enter a duration of at least one minute.');
       return;
     }
@@ -342,6 +347,7 @@ export default function TrailCard({
                     name="hours"
                     type="number"
                     min="0"
+                    max={MAX_HOURS}
                     inputMode="numeric"
                     placeholder="0"
                     defaultValue={canSuggestDuration ? Math.floor(estimatedDuration / 60) : ''}
@@ -353,6 +359,7 @@ export default function TrailCard({
                     name="minutes"
                     type="number"
                     min="0"
+                    max={MAX_MINUTES}
                     inputMode="numeric"
                     placeholder="00"
                     defaultValue={canSuggestDuration ? estimatedDuration % 60 : ''}

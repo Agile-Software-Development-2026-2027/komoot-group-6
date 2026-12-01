@@ -174,16 +174,16 @@ expect(trailEq).toHaveBeenCalledWith(
 
   });
 
-  it('saves the reported duration with the completion and its points', async () => {
-    const res = await complete({ trailId: TRAIL_ID, durationMin: 95 });
+  it.each([95, 5999])('saves a duration of %i minutes with the completion and its points', async (durationMin) => {
+    const res = await complete({ trailId: TRAIL_ID, durationMin });
 
     expect(res.status).toBe(201);
     expect(insert).toHaveBeenCalledWith({
-      user_id: 'abc-123', trail_id: TRAIL_ID, points_earned: 75, duration_min: 95,
+      user_id: 'abc-123', trail_id: TRAIL_ID, points_earned: 75, duration_min: durationMin,
     });
   });
 
-  it.each([0, -1, 1.5, '90', 2_147_483_648])('rejects invalid duration %j', async (durationMin) => {
+  it.each([0, -1, 1.5, '90', 6000, 2_147_483_648])('rejects invalid duration %j', async (durationMin) => {
     const res = await complete({ trailId: TRAIL_ID, durationMin });
 
     expect(res.status).toBe(400);

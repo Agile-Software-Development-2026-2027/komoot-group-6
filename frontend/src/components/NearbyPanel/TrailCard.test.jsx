@@ -216,9 +216,9 @@ test('marking a hike as completed: Mark as completed → Completing... → Compl
   expect(screen.getByRole('button', { name: 'Completed Sentiero del Crati' })).not.toBeDisabled();
 });
 
-test('starts with empty fields when it cannot suggest a duration', () => {
+test.each([{ lengthM: null }, { estDurationMin: 6000 }])('starts with empty fields when it cannot suggest a duration (%j)', (trail) => {
   const onComplete = vi.fn();
-  render(<TrailCard trail={{ ...TRAIL, lengthM: null }} onSave={vi.fn()} onComplete={onComplete} />);
+  render(<TrailCard trail={{ ...TRAIL, ...trail }} onSave={vi.fn()} onComplete={onComplete} />);
 
   openDurationDialog();
   expect(screen.getByRole('spinbutton', { name: 'Hours' })).toHaveValue(null);
@@ -229,6 +229,29 @@ test('starts with empty fields when it cannot suggest a duration', () => {
 
   expect(onComplete).not.toHaveBeenCalled();
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('caps the hours and minutes independently and accepts 99 hours and 59 minutes', async () => {
+  const onComplete = vi.fn().mockResolvedValue();
+  render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
+  openDurationDialog();
+
+  const hours = screen.getByRole('spinbutton', { name: 'Hours' });
+  const minutes = screen.getByRole('spinbutton', { name: 'Minutes' });
+
+  fireEvent.change(hours, { target: { value: 100 } });
+  confirmDuration(0);
+  expect(hours).toBeInvalid();
+  expect(onComplete).not.toHaveBeenCalled();
+
+  fireEvent.change(hours, { target: { value: 1 } });
+  confirmDuration(90);
+  expect(minutes).toBeInvalid();
+  expect(onComplete).not.toHaveBeenCalled();
+
+  fireEvent.change(hours, { target: { value: 99 } });
+  await act(async () => confirmDuration(59));
+  expect(onComplete).toHaveBeenCalledWith('t1', 5999);
 });
 
 test('toggling off a completed hike removes it', async () => {
