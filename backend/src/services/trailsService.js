@@ -1,4 +1,5 @@
 import { supabase } from '../config/supabase.js';
+import { getTrailCheckpoints } from './checkpointsService.js';
 import { hasTrailCover, isManagedTrailCover } from './trailCovers.js';
 
 function toTrailProperties(row) {
@@ -72,14 +73,20 @@ export async function getTrailsInBounds({ minLng, minLat, maxLng, maxLat }, db =
   return toTrailCollection(data ?? []);
 }
 
-// One trail with its route, or null if it does not exist
+// One trail with its route and waypoints, or null if it does not exist
 export async function getTrailById(id, db = supabase, includeCover = false) {
   const { data, error } = await db.rpc('get_trail', { trail_id: id });
   failIfError(error, 'load the trail');
   const [row] = data ?? [];
   if (!row) return null;
 
-  if (!includeCover) return toTrailDetailFeature(row);
+  const waypoints = await getTrailCheckpoints(id, db);
+
+  if (!includeCover) {
+    const feature = toTrailDetailFeature(row);
+    feature.properties.waypoints = waypoints;
+    return feature;
+  }
 
   const { data: visibility, error: visibilityError } = await db.from('trails')
     .select('is_public, created_by')
@@ -87,13 +94,16 @@ export async function getTrailById(id, db = supabase, includeCover = false) {
     .maybeSingle();
   // Older databases still serve the trail while the GPX migration is pending.
   if (isMissingColumn(visibilityError)) {
-    return withLocalCover(toTrailDetailFeature(row), row);
+    const feature = await withLocalCover(toTrailDetailFeature(row), row);
+    feature.properties.waypoints = waypoints;
+    return feature;
   }
   failIfError(visibilityError, 'load trail visibility');
   if (!visibility) return null;
 
   const feature = await withLocalCover(toTrailDetailFeature(row), { ...row, created_by: visibility.created_by });
   feature.properties.isPublic = visibility.is_public;
+  feature.properties.waypoints = waypoints;
   return feature;
 }
 

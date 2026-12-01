@@ -1,6 +1,10 @@
+import { supabase } from '../config/supabase.js';
+
 export function isMissingCheckpointsMigration(error) {
   return error?.code === '42P01'
     || error?.code === 'PGRST205'
+    || error?.code === '42883'
+    || error?.code === 'PGRST202'
     || error?.code === '42703'
     || error?.code === 'PGRST204'
     || (error?.code === '23514' && error.message?.includes('checkpoints_kind_check'));
@@ -56,4 +60,19 @@ export async function saveTrailCheckpoints(trailId, waypoints, db, { skipIfPrese
 
   const saved = data ?? [];
   return saved.map((row, index) => toWaypoint(row, waypoints[row.position ?? index] ?? waypoints[index]));
+}
+
+/**
+ * Reads the ordered waypoints of one visible trail via get_trail_checkpoints.
+ * Falls back to [] when the checkpoints RPC migration is not yet applied.
+ */
+export async function getTrailCheckpoints(trailId, db = supabase) {
+  const result = await db.rpc('get_trail_checkpoints', { p_trail_id: trailId });
+  if (!result) return [];
+  const { data, error } = result;
+  if (error) {
+    if (isMissingCheckpointsMigration(error)) return [];
+    throw new Error(`Could not load trail waypoints: ${error.message}`);
+  }
+  return (data ?? []).map((row) => toWaypoint(row));
 }
