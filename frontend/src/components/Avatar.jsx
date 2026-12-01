@@ -9,9 +9,10 @@ function getInitials(name) {
 
 // Cerchio con le iniziali, in attesa che gli utenti possano caricare una foto.
 // size: 'sm' (commenti), 'md' (menu) o 'lg' (pagina profilo).
-export default function Avatar({ name, size = 'md' }) {
+// className: optional extra classes, e.g. the per-user colors of the leaderboard.
+export default function Avatar({ name, size = 'md', className = '' }) {
   return (
-    <span className={`avatar avatar--${size}`} aria-hidden="true">
+    <span className={`avatar avatar--${size} ${className}`.trim()} aria-hidden="true">
       {getInitials(name)}
     </span>
   );
