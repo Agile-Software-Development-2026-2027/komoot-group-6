@@ -1,7 +1,11 @@
 import { supabaseAsUser } from '../config/supabase.js';
 import { MAX_COVER_BYTES } from '../config/gpx.config.js';
 import { UUID_RE } from '../middlewares/validateTrailQuery.js';
-import { isMissingCheckpointsMigration, saveTrailCheckpoints } from '../services/checkpointsService.js';
+import {
+  isMissingCheckpointsMigration,
+  replaceTrailCheckpoints,
+  saveTrailCheckpoints,
+} from '../services/checkpointsService.js';
 import { discardTrailCover, publishTrailCover, stageTrailCover } from '../services/trailCovers.js';
 import { getTrailById, isMissingColumn, toTrailFeature } from '../services/trailsService.js';
 import { parseWaypoints } from '../utils/validateWaypoints.js';
@@ -195,4 +199,33 @@ export async function changeTrailVisibility(req, res) {
   if (error) throw error;
   if (!data) return res.status(404).json({ error: 'Trail not found' });
   return res.json(data);
+}
+
+export async function updateTrailWaypoints(req, res) {
+  const { waypoints, error: waypointsError } = parseWaypoints(req.body?.waypoints);
+  if (waypointsError) {
+    return res.status(400).json({ error: waypointsError });
+  }
+
+  const db = supabaseAsUser(req.token);
+  const trailId = req.params.id.toLowerCase();
+  const { data: ownTrail, error: lookupError } = await db.from('trails')
+    .select('id')
+    .eq('id', trailId)
+    .eq('created_by', req.user.id)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (!ownTrail) {
+    return res.status(404).json({ error: 'Trail not found' });
+  }
+
+  try {
+    const saved = await replaceTrailCheckpoints(trailId, waypoints, db);
+    return res.json({ trailId, waypoints: saved });
+  } catch (error) {
+    if (isMissingCheckpointsMigration(error)) {
+      return res.status(503).json({ error: 'Waypoints are waiting for the database migration.' });
+    }
+    throw error;
+  }
 }

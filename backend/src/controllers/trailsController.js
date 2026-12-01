@@ -18,7 +18,7 @@ export async function listTrails(req, res) {
 // GET /api/trails/:id
 // One trail with its route, or 404
 export async function getTrail(req, res) {
-  const trail = await getTrailById(req.params.id, trailReader(req, res), req.query.cover === '1');
+  const trail = await getTrailById(req.params.id, trailReader(req, res), req.query.cover === '1', req.user?.id);
   if (!trail) {
     return res.status(404).json({ error: 'Trail not found' });
   }

@@ -129,7 +129,7 @@ describe('GET /api/trails/:id', () => {
 
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
-    expect(res.body.properties).toMatchObject({ hasLocalCover: true, isPublic: false });
+    expect(res.body.properties).toMatchObject({ hasLocalCover: true, isPublic: false, isOwner: true });
     expect(supabaseAsUser).toHaveBeenCalledWith('owner-token');
     expect(supabase.rpc).not.toHaveBeenCalled();
 
@@ -278,5 +278,67 @@ describe('GET /api/trails/:id/checkpoints', () => {
     const res = await request(app).get('/api/trails/not-a-uuid/checkpoints');
     expect(res.status).toBe(400);
     expect(supabase.from).not.toHaveBeenCalled();
+  });
+});
+
+describe('PUT /api/trails/:id/checkpoints', () => {
+  it('replaces waypoints when the authenticated user owns the trail (200)', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: { id: TRAIL_ID }, error: null });
+    const deleteEq = vi.fn().mockResolvedValue({ error: null });
+    const insertSelect = vi.fn().mockResolvedValue({
+      data: [{ id: 'cp-new', name: 'Belvedere', description: 'Vista', kind: 'viewpoint', position: 0, elevation_m: 920 }],
+      error: null,
+    });
+    const insert = vi.fn().mockReturnValue({ select: insertSelect });
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'author' } }, error: null });
+    supabaseAsUser.mockReturnValue({
+      from: (table) => (table === 'checkpoints'
+        ? { delete: () => ({ eq: deleteEq }), insert }
+        : { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle }) }) }) }),
+    });
+
+    const res = await request(app)
+      .put(`/api/trails/${TRAIL_ID}/checkpoints`)
+      .set('Authorization', 'Bearer owner-token')
+      .send({
+        waypoints: [
+          { name: 'Belvedere', description: 'Vista', kind: 'viewpoint', lng: 16.22, lat: 39.35, elevationM: 920 },
+        ],
+      });
+
+    expect(res.status).toBe(200);
+    expect(deleteEq).toHaveBeenCalledWith('trail_id', TRAIL_ID);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(res.body).toEqual({
+      trailId: TRAIL_ID,
+      waypoints: [
+        { id: 'cp-new', name: 'Belvedere', description: 'Vista', kind: 'viewpoint', position: 0, elevationM: 920, lng: 16.22, lat: 39.35 },
+      ],
+    });
+  });
+
+  it('responds 404 when the authenticated user does not own the trail', async () => {
+    const maybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'other-user' } }, error: null });
+    supabaseAsUser.mockReturnValue({
+      from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle }) }) }) }),
+    });
+
+    const res = await request(app)
+      .put(`/api/trails/${TRAIL_ID}/checkpoints`)
+      .set('Authorization', 'Bearer other-token')
+      .send({ waypoints: [] });
+
+    expect(res.status).toBe(404);
+  });
+
+  it('responds 400 when waypoints are invalid', async () => {
+    supabase.auth.getUser.mockResolvedValue({ data: { user: { id: 'author' } }, error: null });
+    const res = await request(app)
+      .put(`/api/trails/${TRAIL_ID}/checkpoints`)
+      .set('Authorization', 'Bearer owner-token')
+      .send({ waypoints: [{ name: 'Bad', kind: 'invalid', lng: 16.2, lat: 39.3 }] });
+
+    expect(res.status).toBe(400);
   });
 });

@@ -74,7 +74,7 @@ export async function getTrailsInBounds({ minLng, minLat, maxLng, maxLat }, db =
 }
 
 // One trail with its route and waypoints, or null if it does not exist
-export async function getTrailById(id, db = supabase, includeCover = false) {
+export async function getTrailById(id, db = supabase, includeCover = false, viewerId = null) {
   const { data, error } = await db.rpc('get_trail', { trail_id: id });
   failIfError(error, 'load the trail');
   const [row] = data ?? [];
@@ -103,6 +103,9 @@ export async function getTrailById(id, db = supabase, includeCover = false) {
 
   const feature = await withLocalCover(toTrailDetailFeature(row), { ...row, created_by: visibility.created_by });
   feature.properties.isPublic = visibility.is_public;
+  if (viewerId && visibility.created_by === viewerId) {
+    feature.properties.isOwner = true;
+  }
   feature.properties.waypoints = waypoints;
   return feature;
 }

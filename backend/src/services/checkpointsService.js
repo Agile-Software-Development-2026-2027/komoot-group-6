@@ -63,6 +63,19 @@ export async function saveTrailCheckpoints(trailId, waypoints, db, { skipIfPrese
 }
 
 /**
+ * Replaces all checkpoints of a trail owned by the authenticated user.
+ */
+export async function replaceTrailCheckpoints(trailId, waypoints, db) {
+  const { error: deleteError } = await db.from('checkpoints')
+    .delete()
+    .eq('trail_id', trailId);
+  if (deleteError) throw deleteError;
+
+  if (!waypoints?.length) return [];
+  return saveTrailCheckpoints(trailId, waypoints, db);
+}
+
+/**
  * Reads the ordered waypoints of one visible trail via get_trail_checkpoints.
  * Falls back to [] when the checkpoints RPC migration is not yet applied.
  */
