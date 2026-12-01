@@ -16,7 +16,7 @@ Run the files in the **SQL Editor** of Supabase, one at a time, in this order:
 | 5 | `saved_trails.sql` | trails saved by the users |
 | 6 | `completed_trails.sql` | trails completed by the users |
 | 7 | `trail_likes.sql` | likes of the trails and `trail_likes_summary` |
-| 8 | `checkpoints.sql` | checkpoints of a trail (not used by the site yet) |
+| 8 | `checkpoints.sql` | trail waypoints/checkpoints (`checkpoints` table and `get_trail_checkpoints` RPC) |
 | 9 | `hikes_social.sql` | hikes, photos, comments on hikes, friendships (not used by the site yet) |
 | 10 | `profiles_visibility.sql` | the public/private setting on user profiles |
 | 11 | `trail_comments.sql` | comments on the public trail page |
