@@ -11,6 +11,7 @@ import { LAYER_PAINT_COLOR, LAYER_PAINT_WIDTH } from '../../config/theme.js';
 import { getWaypointMeta } from '../../config/waypoints.config.js';
 import { hideLayers } from '../../map/hideLayers.js';
 import { routeBounds } from '../../utils/routeBounds.js';
+import { snapPointToRoute } from '../../utils/snapToRoute.js';
 import WaypointPin from '../Waypoints/WaypointPin.jsx';
 import styles from './GpxWaypointMap.module.css';
 
@@ -23,6 +24,7 @@ export default function GpxWaypointMap({
   draftKind = 'waypoint',
   disabled = false,
   onMoveDraft,
+  onMoveWaypoint,
 }) {
   const bounds = useMemo(() => routeBounds(routeFeature?.geometry), [routeFeature]);
   const draftMeta = getWaypointMeta(draftKind);
@@ -41,9 +43,26 @@ export default function GpxWaypointMap({
       ? { longitude: west, latitude: south, zoom: POINT_ZOOM }
       : { bounds, fitBoundsOptions: { padding: 36 } };
 
-  const handleMove = ({ lngLat }) => {
-    if (disabled || !lngLat) return;
-    onMoveDraft?.({ lng: lngLat.lng, lat: lngLat.lat });
+  const snapEvent = (event) => {
+    if (disabled || !event?.lngLat) return null;
+    const snapped = snapPointToRoute(routeFeature?.geometry, {
+      lng: event.lngLat.lng,
+      lat: event.lngLat.lat,
+    });
+    if (snapped && typeof event.target?.setLngLat === 'function') {
+      event.target.setLngLat([snapped.lng, snapped.lat]);
+    }
+    return snapped;
+  };
+
+  const handleDraftMove = (event) => {
+    const snapped = snapEvent(event);
+    if (snapped) onMoveDraft?.(snapped);
+  };
+
+  const handleWaypointMove = (id) => (event) => {
+    const snapped = snapEvent(event);
+    if (snapped) onMoveWaypoint?.(id, snapped);
   };
 
   return (
@@ -52,7 +71,7 @@ export default function GpxWaypointMap({
         initialViewState={initialViewState}
         mapStyle={MAP_BASE_STYLES[0].url}
         transformStyle={hideBaseLayers}
-        onClick={handleMove}
+        onClick={handleDraftMove}
         cursor={disabled ? 'default' : 'crosshair'}
         style={{ width: '100%', height: '100%' }}
       >
@@ -79,9 +98,17 @@ export default function GpxWaypointMap({
             longitude={wp.lng}
             latitude={wp.lat}
             anchor="bottom"
-            style={{ zIndex: 4 }}
+            draggable={!disabled}
+            onDrag={handleWaypointMove(wp.id)}
+            onDragEnd={handleWaypointMove(wp.id)}
+            style={{ zIndex: 6 }}
           >
-            <WaypointPin kind={wp.kind} label={wp.name} size="sm" />
+            <WaypointPin
+              kind={wp.kind}
+              label={`${wp.name} (drag along trail to reposition)`}
+              size="sm"
+              className={disabled ? '' : styles.draggablePin}
+            />
           </Marker>
         ))}
 
@@ -91,8 +118,8 @@ export default function GpxWaypointMap({
             latitude={draftPoint.lat}
             anchor="center"
             draggable
-            onDrag={handleMove}
-            onDragEnd={handleMove}
+            onDrag={handleDraftMove}
+            onDragEnd={handleDraftMove}
             style={{ zIndex: 10 }}
           >
             <span
@@ -100,7 +127,7 @@ export default function GpxWaypointMap({
               style={{ '--draft-color': draftMeta.color }}
               role="img"
               aria-label="Draggable waypoint position"
-              title="Drag to position the waypoint"
+              title="Drag along the trail to position the waypoint"
             />
           </Marker>
         )}

@@ -49,6 +49,14 @@
   transform: scale(1.15);
 }
 
+.draggablePin {
+  cursor: grab;
+}
+
+.draggablePin:active {
+  cursor: grabbing;
+}
+
 @keyframes draftPulse {
   0% {
     transform: scale(0.75);

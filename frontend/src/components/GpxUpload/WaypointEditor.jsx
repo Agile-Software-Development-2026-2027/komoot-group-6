@@ -6,27 +6,17 @@ import {
   MAX_WAYPOINTS_PER_TRAIL,
   WAYPOINT_CATEGORIES,
 } from '../../config/waypoints.config.js';
+import { pickNextRoutePoint } from '../../utils/snapToRoute.js';
 import { CloseIcon, PlusIcon } from '../NearbyPanel/icons.jsx';
 import WaypointIcon from '../Waypoints/WaypointIcons.jsx';
 import GpxWaypointMap from './GpxWaypointMap.jsx';
 import styles from './WaypointEditor.module.css';
 
-function initialDraftPoint(routeFeature) {
-  const geometry = routeFeature?.geometry;
-  if (!geometry) return null;
-  const points = geometry.type === 'LineString'
-    ? geometry.coordinates
-    : geometry.type === 'MultiLineString'
-      ? geometry.coordinates.flat()
-      : [];
-  const valid = points.filter(([lng, lat]) => Number.isFinite(lng) && Number.isFinite(lat));
-  if (!valid.length) return null;
-  const mid = valid[Math.floor(valid.length / 2)];
-  return { lng: mid[0], lat: mid[1] };
-}
-
 export default function WaypointEditor({ routeFeature, waypoints = [], disabled = false, onChange }) {
-  const defaultPoint = useMemo(() => initialDraftPoint(routeFeature), [routeFeature]);
+  const defaultPoint = useMemo(
+    () => pickNextRoutePoint(routeFeature?.geometry, []),
+    [routeFeature]
+  );
   const [draftPoint, setDraftPoint] = useState(defaultPoint);
   const [kind, setKind] = useState('viewpoint');
   const [name, setName] = useState('');
@@ -44,12 +34,30 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
       kind,
       name: name.trim().slice(0, MAX_WAYPOINT_NAME_LENGTH),
       description: description.trim().slice(0, MAX_WAYPOINT_DESCRIPTION_LENGTH),
-      lng: Number(draftPoint.lng.toFixed(6)),
-      lat: Number(draftPoint.lat.toFixed(6)),
+      lng: draftPoint.lng,
+      lat: draftPoint.lat,
+      ...(Number.isFinite(draftPoint.elevationM) ? { elevationM: draftPoint.elevationM } : {}),
     };
-    onChange([...waypoints, next]);
+    const updated = [...waypoints, next];
+    onChange(updated);
     setName('');
     setDescription('');
+    setDraftPoint(pickNextRoutePoint(routeFeature?.geometry, updated));
+  }
+
+  function handleMoveWaypoint(id, snapped) {
+    onChange(
+      waypoints.map((wp) => (
+        wp.id === id
+          ? {
+            ...wp,
+            lng: snapped.lng,
+            lat: snapped.lat,
+            ...(Number.isFinite(snapped.elevationM) ? { elevationM: snapped.elevationM } : { elevationM: null }),
+          }
+          : wp
+      ))
+    );
   }
 
   function handleRemove(id) {
@@ -62,7 +70,7 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
         <div>
           <h3 className={styles.title}>Waypoints</h3>
           <p className={styles.subtitle}>
-            Drag the dot or click on the map to place stops along the trail (optional).
+            Drag the dot or any pin along the trail to position stops (optional).
           </p>
         </div>
         <span className={styles.counter} aria-live="polite">
@@ -77,6 +85,7 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
         draftKind={kind}
         disabled={disabled}
         onMoveDraft={setDraftPoint}
+        onMoveWaypoint={handleMoveWaypoint}
       />
 
       {canAddMore ? (

@@ -18,12 +18,13 @@ export function uploadTrail(
   body.append('isPublic', String(isPublic));
   body.append('cover', coverImage, 'cover.jpg');
   if (waypoints.length > 0) {
-    const payload = waypoints.map(({ kind, name: wpName, description: wpDescription, lng, lat }) => ({
+    const payload = waypoints.map(({ kind, name: wpName, description: wpDescription, lng, lat, elevationM }) => ({
       kind,
       name: wpName,
       description: wpDescription || null,
       lng,
       lat,
+      ...(Number.isFinite(elevationM) ? { elevationM } : {}),
     }));
     body.append('waypoints', JSON.stringify(payload));
   }
