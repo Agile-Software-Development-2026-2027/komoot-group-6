@@ -25,6 +25,9 @@ Run the files in the **SQL Editor** of Supabase, one at a time, in this order:
 | 14 | `levels.sql` | the levels (`levels` table) and the trigger that saves the level of each user in `profiles.level` |
 | 15 | `trail_uploads.sql` | GPX duplicate check on import and publication |
 | 16 | `public_profile_page.sql` | `get_public_profile_completed`: public trails completed by a public profile (public profile page) |
+| 17 | `completed_trails_duration.sql` | optional duration in minutes for a completed trail |
+
+On an existing project, run `completed_trails_duration.sql` before deploying the updated completion API.
 
 ## Good to know
 
