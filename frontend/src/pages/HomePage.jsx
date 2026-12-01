@@ -179,7 +179,7 @@ export default function HomePage() {
           {trails && <TrailClick onSelect={handleSelect} />}
           <TrackLayer data={route} />
           <WaypointsLayer
-            key={route?.id ? `waypoints-${route.id}` : 'no-waypoints'}
+            key={(route?.properties?.id ?? route?.id) ? `waypoints-${route?.properties?.id ?? route?.id}` : 'no-waypoints'}
             waypoints={route?.properties?.waypoints}
           />
           <FitToTrack data={route} onDone={handleFitted} />

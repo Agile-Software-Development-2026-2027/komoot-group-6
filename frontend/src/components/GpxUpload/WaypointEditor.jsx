@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { forwardRef, useImperativeHandle, useMemo, useState } from 'react';
 import {
   getWaypointMeta,
   MAX_WAYPOINT_DESCRIPTION_LENGTH,
@@ -12,7 +12,14 @@ import WaypointIcon from '../Waypoints/WaypointIcons.jsx';
 import GpxWaypointMap from './GpxWaypointMap.jsx';
 import styles from './WaypointEditor.module.css';
 
-export default function WaypointEditor({ routeFeature, waypoints = [], disabled = false, onChange }) {
+function nextWaypointId() {
+  return globalThis.crypto?.randomUUID?.() ?? `wp-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+const WaypointEditor = forwardRef(function WaypointEditor(
+  { routeFeature, waypoints = [], disabled = false, onChange },
+  ref
+) {
   const defaultPoint = useMemo(
     () => pickNextRoutePoint(routeFeature?.geometry, waypoints),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -23,8 +30,6 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
   const [kind, setKind] = useState('viewpoint');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-
-  if (!routeFeature) return null;
 
   const isEditing = Boolean(editingId && waypoints.some((wp) => wp.id === editingId));
   const canAddMore = waypoints.length < MAX_WAYPOINTS_PER_TRAIL;
@@ -38,32 +43,23 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
     setKind('viewpoint');
   }
 
-  function handleStartEdit(wp) {
-    setEditingId(wp.id);
-    setKind(wp.kind ?? 'waypoint');
-    setName(wp.name ?? '');
-    setDescription(wp.description ?? '');
-  }
-
-  function handleSubmit() {
-    if (!canSubmit) return;
+  function applyDraft() {
     const cleanName = name.trim().slice(0, MAX_WAYPOINT_NAME_LENGTH);
     const cleanDesc = description.trim().slice(0, MAX_WAYPOINT_DESCRIPTION_LENGTH);
 
     if (isEditing) {
-      onChange(
-        waypoints.map((wp) => (
-          wp.id === editingId
-            ? { ...wp, kind, name: cleanName, description: cleanDesc }
-            : wp
-        ))
-      );
+      const updated = waypoints.map((wp) => (
+        wp.id === editingId
+          ? { ...wp, kind, name: cleanName, description: cleanDesc }
+          : wp
+      ));
+      onChange(updated);
       resetForm();
-      return;
+      return updated;
     }
 
     const next = {
-      id: crypto.randomUUID(),
+      id: nextWaypointId(),
       kind,
       name: cleanName,
       description: cleanDesc,
@@ -76,6 +72,56 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
     setName('');
     setDescription('');
     setDraftPoint(pickNextRoutePoint(routeFeature?.geometry, updated));
+    return updated;
+  }
+
+  useImperativeHandle(ref, () => ({
+    commitPending() {
+      if (!routeFeature) return { ok: true, waypoints };
+      const cleanName = name.trim();
+      const cleanDesc = description.trim();
+
+      if (isEditing) {
+        if (!cleanName) {
+          return {
+            ok: false,
+            error: 'Enter a waypoint name to save your changes, or click Cancel.',
+          };
+        }
+        return { ok: true, waypoints: applyDraft() };
+      }
+
+      if (!cleanName && !cleanDesc) {
+        return { ok: true, waypoints };
+      }
+
+      if (!cleanName) {
+        return {
+          ok: false,
+          error: 'Enter a waypoint name for your draft, or clear the description before saving.',
+        };
+      }
+
+      if (!canAddMore || !draftPoint) {
+        return { ok: false, error: 'Could not add the draft waypoint.' };
+      }
+
+      return { ok: true, waypoints: applyDraft() };
+    },
+  }));
+
+  if (!routeFeature) return null;
+
+  function handleStartEdit(wp) {
+    setEditingId(wp.id);
+    setKind(wp.kind ?? 'waypoint');
+    setName(wp.name ?? '');
+    setDescription(wp.description ?? '');
+  }
+
+  function handleSubmit() {
+    if (!canSubmit) return;
+    applyDraft();
   }
 
   function handleMoveWaypoint(id, snapped) {
@@ -266,4 +312,6 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
       )}
     </section>
   );
-}
+});
+
+export default WaypointEditor;
