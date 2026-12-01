@@ -19,6 +19,21 @@ export function getTrailCover(id, request = apiRequest) {
   return request(`/trails/${encodeURIComponent(id)}/cover`, { asBlob: true });
 }
 
+export function updateTrailWaypoints(authFetch, trailId, waypoints = []) {
+  const payload = waypoints.map(({ kind, name, description, lng, lat, elevationM }) => ({
+    kind,
+    name,
+    description: description || null,
+    lng,
+    lat,
+    ...(Number.isFinite(elevationM) ? { elevationM } : {}),
+  }));
+  return authFetch(`/trails/${encodeURIComponent(trailId)}/checkpoints`, {
+    method: 'PUT',
+    body: { waypoints: payload },
+  });
+}
+
 export function getTrailComments(trailId, cursor, request = apiRequest) {
   const path = `/trails/${encodeURIComponent(trailId)}/comments`;
   const query = cursor && new URLSearchParams({ beforeAt: cursor.createdAt, beforeId: cursor.id });

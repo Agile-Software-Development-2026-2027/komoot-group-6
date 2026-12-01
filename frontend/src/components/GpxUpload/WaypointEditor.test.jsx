@@ -87,4 +87,20 @@ describe('WaypointEditor', () => {
     expect(screen.getByText(/Maximum of 5 waypoints reached/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add waypoint' })).toBeNull();
   });
+
+  it('edits an existing waypoint name, icon and description', () => {
+    render(<Harness initial={[
+      { id: 'wp-1', kind: 'water', name: 'Fonte Vecchia', description: 'Fresca', lng: 16.2, lat: 39.3 },
+    ]} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit waypoint Fonte Vecchia' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Hut' }));
+    fireEvent.change(screen.getByLabelText('Waypoint name'), { target: { value: 'Rifugio Nuovo' } });
+    fireEvent.change(screen.getByLabelText('Description (optional)'), { target: { value: 'Aperto in estate' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Update waypoint' }));
+
+    expect(screen.getByText('Rifugio Nuovo')).toBeTruthy();
+    expect(screen.getByText('Aperto in estate')).toBeTruthy();
+    expect(screen.queryByText('Fonte Vecchia')).toBeNull();
+  });
 });

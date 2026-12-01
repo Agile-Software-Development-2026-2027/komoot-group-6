@@ -14,26 +14,59 @@ import styles from './WaypointEditor.module.css';
 
 export default function WaypointEditor({ routeFeature, waypoints = [], disabled = false, onChange }) {
   const defaultPoint = useMemo(
-    () => pickNextRoutePoint(routeFeature?.geometry, []),
+    () => pickNextRoutePoint(routeFeature?.geometry, waypoints),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [routeFeature]
   );
   const [draftPoint, setDraftPoint] = useState(defaultPoint);
+  const [editingId, setEditingId] = useState(null);
   const [kind, setKind] = useState('viewpoint');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
   if (!routeFeature) return null;
 
+  const isEditing = Boolean(editingId && waypoints.some((wp) => wp.id === editingId));
   const canAddMore = waypoints.length < MAX_WAYPOINTS_PER_TRAIL;
-  const canConfirm = !disabled && canAddMore && Boolean(draftPoint && name.trim());
+  const showForm = isEditing || canAddMore;
+  const canSubmit = !disabled && Boolean(name.trim()) && (isEditing || Boolean(draftPoint));
 
-  function handleAdd() {
-    if (!canConfirm) return;
+  function resetForm() {
+    setEditingId(null);
+    setName('');
+    setDescription('');
+    setKind('viewpoint');
+  }
+
+  function handleStartEdit(wp) {
+    setEditingId(wp.id);
+    setKind(wp.kind ?? 'waypoint');
+    setName(wp.name ?? '');
+    setDescription(wp.description ?? '');
+  }
+
+  function handleSubmit() {
+    if (!canSubmit) return;
+    const cleanName = name.trim().slice(0, MAX_WAYPOINT_NAME_LENGTH);
+    const cleanDesc = description.trim().slice(0, MAX_WAYPOINT_DESCRIPTION_LENGTH);
+
+    if (isEditing) {
+      onChange(
+        waypoints.map((wp) => (
+          wp.id === editingId
+            ? { ...wp, kind, name: cleanName, description: cleanDesc }
+            : wp
+        ))
+      );
+      resetForm();
+      return;
+    }
+
     const next = {
       id: crypto.randomUUID(),
       kind,
-      name: name.trim().slice(0, MAX_WAYPOINT_NAME_LENGTH),
-      description: description.trim().slice(0, MAX_WAYPOINT_DESCRIPTION_LENGTH),
+      name: cleanName,
+      description: cleanDesc,
       lng: draftPoint.lng,
       lat: draftPoint.lat,
       ...(Number.isFinite(draftPoint.elevationM) ? { elevationM: draftPoint.elevationM } : {}),
@@ -61,6 +94,7 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
   }
 
   function handleRemove(id) {
+    if (editingId === id) resetForm();
     onChange(waypoints.filter((wp) => wp.id !== id));
   }
 
@@ -81,14 +115,14 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
       <GpxWaypointMap
         routeFeature={routeFeature}
         waypoints={waypoints}
-        draftPoint={canAddMore ? draftPoint : null}
+        draftPoint={!isEditing && canAddMore ? draftPoint : null}
         draftKind={kind}
         disabled={disabled}
         onMoveDraft={setDraftPoint}
         onMoveWaypoint={handleMoveWaypoint}
       />
 
-      {canAddMore ? (
+      {showForm ? (
         <div className={styles.form}>
           <div className={styles.categories} role="radiogroup" aria-label="Waypoint icon">
             {WAYPOINT_CATEGORIES.map((category) => {
@@ -143,25 +177,41 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
           </div>
 
           <div className={styles.actions}>
-            {draftPoint && (
+            {!isEditing && draftPoint ? (
               <span className={styles.coords}>
                 {draftPoint.lat.toFixed(5)}, {draftPoint.lng.toFixed(5)}
               </span>
+            ) : (
+              <span className={styles.coords}>
+                Editing waypoint (drag its pin on the map to move)
+              </span>
             )}
-            <button
-              type="button"
-              className={styles.addBtn}
-              disabled={!canConfirm}
-              onClick={handleAdd}
-            >
-              <PlusIcon />
-              Add waypoint
-            </button>
+            <div className={styles.actionGroup}>
+              {isEditing && (
+                <button
+                  type="button"
+                  className={styles.cancelEditBtn}
+                  disabled={disabled}
+                  onClick={resetForm}
+                >
+                  Cancel
+                </button>
+              )}
+              <button
+                type="button"
+                className={styles.addBtn}
+                disabled={!canSubmit}
+                onClick={handleSubmit}
+              >
+                {!isEditing && <PlusIcon />}
+                {isEditing ? 'Update waypoint' : 'Add waypoint'}
+              </button>
+            </div>
           </div>
         </div>
       ) : (
         <p className={styles.limitNote} role="status">
-          Maximum of {MAX_WAYPOINTS_PER_TRAIL} waypoints reached. Remove one to add another.
+          Maximum of {MAX_WAYPOINTS_PER_TRAIL} waypoints reached. Remove one or edit an existing stop.
         </p>
       )}
 
@@ -169,8 +219,9 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
         <ul className={styles.list} aria-label="Added waypoints">
           {waypoints.map((wp) => {
             const meta = getWaypointMeta(wp.kind);
+            const active = editingId === wp.id;
             return (
-              <li key={wp.id} className={styles.item}>
+              <li key={wp.id} className={styles.item} data-editing={active}>
                 <span
                   className={styles.itemIcon}
                   style={{ backgroundColor: meta.color }}
@@ -190,6 +241,15 @@ export default function WaypointEditor({ routeFeature, waypoints = [], disabled 
                   </div>
                   {wp.description && <p className={styles.itemDesc}>{wp.description}</p>}
                 </div>
+                <button
+                  type="button"
+                  className={styles.editBtn}
+                  disabled={disabled}
+                  aria-label={`Edit waypoint ${wp.name}`}
+                  onClick={() => handleStartEdit(wp)}
+                >
+                  Edit
+                </button>
                 <button
                   type="button"
                   className={styles.removeBtn}

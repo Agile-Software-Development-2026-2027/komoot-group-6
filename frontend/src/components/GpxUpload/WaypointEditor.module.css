@@ -121,6 +121,36 @@
   flex-wrap: wrap;
 }
 
+.actionGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.cancelEditBtn,
+.editBtn {
+  min-height: 2.1rem;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cancelEditBtn:hover:not(:disabled),
+.editBtn:hover:not(:disabled) {
+  background: var(--color-primary-light);
+}
+
+.item[data-editing='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
 .coords {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.74rem;
