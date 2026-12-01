@@ -199,12 +199,12 @@ describe('unsaveTrail', () => {
 });
 
 describe('completeTrail and getCompletedTrails', () => {
-  it('sends the completed trail id to the profile', async () => {
+  it('sends the completed trail id and duration to the profile', async () => {
     const authFetch = vi.fn().mockResolvedValue({ trailId: 't1' });
 
-    await completeTrail(authFetch, 't1');
+    await completeTrail(authFetch, 't1', 95);
 
-    expect(authFetch).toHaveBeenCalledWith('/profile/completed-trails', { method: 'POST', body: { trailId: 't1' } });
+    expect(authFetch).toHaveBeenCalledWith('/profile/completed-trails', { method: 'POST', body: { trailId: 't1', durationMin: 95 } });
   });
 
   it('treats an already completed trail (409) as success, but not other errors', async () => {

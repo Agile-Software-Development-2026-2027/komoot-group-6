@@ -498,6 +498,27 @@
   color: var(--color-error);
 }
 
+.durationDialog[open] {
+  width: min(23rem, calc(100% - 1.5rem));
+  overflow: auto;
+}
+
+.durationTrail {
+  margin: 0.25rem 0 0;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.durationFields {
+  margin: 0 0 0.5rem;
+  padding: 0;
+  border: 0;
+}
+
+.durationFields input {
+  font-size: 1rem;
+}
+
 /* Map marker of the selected trail */
 .pin {
   display: block;

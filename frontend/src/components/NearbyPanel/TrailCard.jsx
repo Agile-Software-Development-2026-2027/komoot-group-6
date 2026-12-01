@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { POINTS_POPUP_MS, SAVE_MESSAGE_MS } from '../../config/ui.config.js';
 import { useTrailCover } from '../../hooks/useTrailCover.js';
 import {
@@ -7,6 +7,7 @@ import {
   formatDuration,
   formatElevation,
 } from '../../utils/formatTrail.js';
+import formStyles from '../GpxUpload/GpxUploadDialog.module.css';
 import TrailDetailsLink from '../TrailPage/TrailDetailsLink.jsx';
 import LevelUpDialog from '../LevelUpDialog/LevelUpDialog.jsx';
 import { DIFFICULTY_LABELS } from './difficulty.js';
@@ -76,7 +77,7 @@ function TrailArt({ trail }) {
 // - trail not saved: the click calls onSave(trailId), which returns a Promise with 'saved' or 'already-saved';
 // - trail already saved: the click calls onUnsave(trailId) and removes it from the saved ones.
 // isSaved tells whether the trail is already in the user's profile (loaded by the parent): the bookmark starts filled.
-// onComplete(trailId) marks the trail as completed and returns a Promise.
+// onComplete(trailId, durationMin) marks the trail as completed and returns a Promise.
 // onSelect(trail) shows the trail on the map; isSelected highlights the chosen card.
 export default function TrailCard({
   trail,
@@ -100,7 +101,9 @@ export default function TrailCard({
   // Key of the confirmation for screen readers: 'saved', 'already-saved', 'removed' or null
   const [saveMessage, setSaveMessage] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
-  const [hasError, setHasError] = useState(false);
+  const [completionError, setCompletionError] = useState('');
+  const durationDialog = useRef(null);
+  const durationTitle = useId();
   const [localDone, setLocalDone] = useState(null);
   const [failedImage, setFailedImage] = useState(null);
   const imageUrl = useTrailCover(trail, authFetch);
@@ -155,22 +158,47 @@ export default function TrailCard({
     }
   }
 
-  // toggles completed status and displays earned points popup when marked done
-  async function handleToggle() {
+  function handleCompleteClick() {
+    if (isDone) {
+      void handleToggle(false);
+      return;
+    }
+    setCompletionError('');
+    const dialog = durationDialog.current;
+    const form = dialog.querySelector('form');
+    form.reset();
+    dialog.showModal();
+    form.elements.minutes.focus();
+  }
+
+  function handleDurationSubmit(event) {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    const durationMin = Number(fields.get('hours')) * 60 + Number(fields.get('minutes'));
+    if (!Number.isInteger(durationMin) || durationMin < 1 || durationMin > 2_147_483_647) {
+      setCompletionError('Enter a duration of at least one minute.');
+      return;
+    }
+    void handleToggle(true, durationMin);
+  }
+
+  async function handleToggle(targetDone, durationMin) {
     if (actionLoading || (!onToggleComplete && !onComplete && !onUncomplete)) return;
-    const targetDone = !isDone;
     setActionLoading(true);
-    setHasError(false);
+    setCompletionError('');
     try {
       let result;
       if (onToggleComplete) {
-        result = await onToggleComplete(trail.id, targetDone);
+        result = targetDone
+          ? await onToggleComplete(trail.id, true, durationMin)
+          : await onToggleComplete(trail.id, false);
       } else if (targetDone && onComplete) {
-        result = await onComplete(trail.id);
+        result = await onComplete(trail.id, durationMin);
       } else if (!targetDone && onUncomplete) {
         result = await onUncomplete(trail.id);
       }
       setLocalDone(targetDone);
+      if (targetDone) durationDialog.current?.close();
       // read points earned from response
       const earned = result?.pointsEarned;
       if (targetDone && earned != null) {
@@ -181,7 +209,9 @@ export default function TrailCard({
         setLevelUpData({ level: result.level, levelName: result.levelName });
       }
     } catch {
-      setHasError(true);
+      setCompletionError(targetDone
+        ? 'Could not complete the trail. Try again.'
+        : 'Could not remove the completion. Try again.');
     } finally {
       setActionLoading(false);
     }
@@ -199,6 +229,8 @@ export default function TrailCard({
   const completeLabel = actionLoading
     ? (isDone ? 'Removing...' : 'Completing...')
     : (isDone ? 'Completed' : 'Mark as completed');
+
+  const completionAlert = completionError && <p role="alert" className={styles.cardError}>{completionError}</p>;
 
   return (
     <article className={`${styles.card} ${isSelected ? styles.selected : ''}`}>
@@ -266,8 +298,9 @@ export default function TrailCard({
               <button
                 type="button"
                 className={`${styles.completeBtn} ${isDone ? styles.isCompleted : ''}`}
-                onClick={handleToggle}
-                disabled={actionLoading}
+                onClick={handleCompleteClick}
+                disabled={actionLoading && isDone}
+                aria-haspopup={!isDone ? 'dialog' : undefined}
                 aria-label={`${completeLabel} ${trail.name}`}
                 title={isDone ? 'Remove from completed' : 'Mark as completed'}
               >
@@ -305,8 +338,43 @@ export default function TrailCard({
         <p role="alert" className={styles.cardError}>{SAVE_ERRORS[saveError]}</p>
       )}
 
-      {hasError && (
-        <p role="alert" className={styles.cardError}>Could not update completed status. Try again.</p>
+      {isDone && completionAlert}
+
+      {(onToggleComplete || onComplete) && (
+        <dialog
+          ref={durationDialog}
+          className={`${formStyles.dialog} ${styles.durationDialog}`}
+          aria-labelledby={durationTitle}
+          onCancel={(event) => { if (actionLoading) event.preventDefault(); }}
+        >
+          <form onSubmit={handleDurationSubmit}>
+            <header className={formStyles.header}>
+              <div>
+                <h2 id={durationTitle}>Complete trail</h2>
+                <p className={styles.durationTrail}>{trail.name}</p>
+              </div>
+            </header>
+            <div className={formStyles.body}>
+              <fieldset className={`${formStyles.pair} ${styles.durationFields}`} disabled={actionLoading}>
+                <label className={formStyles.field}>
+                  Hours <input name="hours" type="number" min="0" inputMode="numeric" placeholder="0" />
+                </label>
+                <label className={formStyles.field}>
+                  Minutes <input name="minutes" type="number" min="0" inputMode="numeric" placeholder="00" />
+                </label>
+              </fieldset>
+              {completionAlert}
+            </div>
+            <footer className={formStyles.footer}>
+              <button type="button" className={formStyles.outline} disabled={actionLoading} onClick={() => durationDialog.current.close()}>
+                Cancel
+              </button>
+              <button type="submit" className={formStyles.primary} disabled={actionLoading}>
+                {actionLoading ? 'Completing...' : 'Complete trail'}
+              </button>
+            </footer>
+          </form>
+        </dialog>
       )}
 
       {levelUpData !== null && (

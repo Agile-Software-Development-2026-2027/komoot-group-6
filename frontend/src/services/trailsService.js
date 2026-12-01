@@ -97,10 +97,12 @@ export async function unsaveTrail(authFetch, trailId) {
 
 
 // if it was already completed 409 the result for the user is the same, so it is not an error
-export async function completeTrail(authFetch, trailId) {
+export async function completeTrail(authFetch, trailId, durationMin) {
+  const body = { trailId };
+  if (durationMin != null) body.durationMin = durationMin;
   try {
     // send completion request and return received points and level data
-    return await authFetch('/profile/completed-trails', { method: 'POST', body: { trailId } });
+    return await authFetch('/profile/completed-trails', { method: 'POST', body });
   } catch (err) {
     if (!(err instanceof ApiError && err.status === 409)) throw err;
     return undefined;

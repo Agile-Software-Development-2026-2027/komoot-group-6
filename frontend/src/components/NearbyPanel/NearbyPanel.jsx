@@ -132,10 +132,10 @@ export default function NearbyPanel({ isOpen = true, onClose, onSelectTrail }) {
   }
 
   // toggle completed status and return points when completed
-  const handleToggleComplete = async (trailId, targetDone) => {
+  const handleToggleComplete = async (trailId, targetDone, durationMin) => {
     if (targetDone) {
       // complete trail and update local completed set
-      const result = await completeTrail(authFetch, trailId);
+      const result = await completeTrail(authFetch, trailId, durationMin);
       setCompletedTrailIds((prev) => new Set([...prev, trailId]));
       return result;
     } else {
@@ -312,8 +312,6 @@ export default function NearbyPanel({ isOpen = true, onClose, onSelectTrail }) {
                     isSaved={Boolean(user && savedTrailIds.has(trail.id))}
                     isCompleted={Boolean(user && completedTrailIds.has(trail.id))}
                     onToggleComplete={handleToggleComplete}
-                    onComplete={(id) => handleToggleComplete(id, true)}
-                    onUncomplete={(id) => handleToggleComplete(id, false)}
                     onSave={handleSave}
                     onUnsave={handleUnsave}
                     onSelect={showOnMap}

@@ -17,7 +17,21 @@ const TRAIL = {
   saved: false,
 };
 
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function () { this.open = true; };
+  HTMLDialogElement.prototype.close = function () { this.open = false; };
+}
+
 afterEach(cleanup);
+
+function openDurationDialog() {
+  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+}
+
+function confirmDuration(minutes = 45) {
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes' }), { target: { value: minutes } });
+  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
+}
 
 test('shows name, difficulty, estimated time, length, elevation gain and distance', () => {
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} />);
@@ -184,15 +198,33 @@ test('marking a hike as completed: Mark as completed → Completing... → Compl
   const onComplete = vi.fn(() => new Promise((resolve) => { finishComplete = resolve; }));
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+  openDurationDialog();
+  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveFocus();
+  expect(onComplete).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole('spinbutton', { name: 'Hours' }), { target: { value: 1 } });
+  confirmDuration(35);
 
-  expect(onComplete).toHaveBeenCalledWith('t1');
-  expect(screen.getByRole('button', { name: 'Completing... Sentiero del Crati' })).toBeDisabled();
+  expect(onComplete).toHaveBeenCalledWith('t1', 95);
+  expect(screen.getByRole('button', { name: 'Completing...' })).toBeDisabled();
 
   await act(async () => finishComplete());
 
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Completed Sentiero del Crati' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Completed Sentiero del Crati' })).not.toBeDisabled();
+});
+
+test('requires a duration before saving and lets the user cancel', () => {
+  const onComplete = vi.fn();
+  render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
+
+  openDurationDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('at least one minute');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+  expect(onComplete).not.toHaveBeenCalled();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
 test('shows earned points popup when completing hike and hides after timeout', async () => {
@@ -200,7 +232,8 @@ test('shows earned points popup when completing hike and hides after timeout', a
   const onToggleComplete = vi.fn().mockResolvedValue({ pointsEarned: 45 });
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onToggleComplete={onToggleComplete} />);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+  openDurationDialog();
+  confirmDuration();
   await act(async () => {});
 
   // points badge is displayed next to checkmark
@@ -225,7 +258,8 @@ test('shows level up congratulations dialog when completed hike triggers a level
   const onToggleComplete = vi.fn().mockResolvedValue({ pointsEarned: 60, level: 3, levelName: 'Explorer', levelUp: true });
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onToggleComplete={onToggleComplete} />);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+  openDurationDialog();
+  confirmDuration();
   await act(async () => {});
 
   // level up modal is shown in the screen
@@ -242,7 +276,8 @@ test('level up dialog closes when clicking outside on the backdrop', async () =>
   const onToggleComplete = vi.fn().mockResolvedValue({ pointsEarned: 60, level: 1, levelName: 'Walker', levelUp: true });
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onToggleComplete={onToggleComplete} />);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+  openDurationDialog();
+  confirmDuration();
   await act(async () => {});
 
   expect(screen.getByRole('dialog')).toBeInTheDocument();
@@ -264,19 +299,22 @@ test('toggling off a completed hike removes it', async () => {
   expect(onToggleComplete).toHaveBeenCalledWith('t1', false);
   await act(async () => {});
 
-  expect(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' })).toBeInTheDocument();
+  openDurationDialog();
+  expect(screen.getByRole('dialog', { name: 'Complete trail' })).toBeInTheDocument();
 });
 
 test('shows an error when completing fails and lets the user retry', async () => {
   const onComplete = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce();
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+  openDurationDialog();
+  confirmDuration();
   await act(async () => {});
 
-  expect(screen.getByRole('alert')).toHaveTextContent('Could not update completed status. Try again.');
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not complete the trail. Try again.');
+  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue(45);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
   await act(async () => {});
 
   expect(onComplete).toHaveBeenCalledTimes(2);
