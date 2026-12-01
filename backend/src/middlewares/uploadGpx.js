@@ -1,5 +1,5 @@
 import multer from 'multer';
-import { MAX_GPX_SIZE_BYTES } from '../config/gpx.config.js';
+import { MAX_GPX_SIZE_BYTES, MAX_TRAIL_FIELD_BYTES } from '../config/gpx.config.js';
 
 // The same limit in MB, for the error message
 const MAX_GPX_SIZE_MB = MAX_GPX_SIZE_BYTES / (1024 * 1024);
@@ -39,5 +39,5 @@ export const uploadGpx = gpxUpload(multer({
 
 export const uploadTrailGpx = gpxUpload(multer({
   storage,
-  limits: { fileSize: MAX_GPX_SIZE_BYTES, files: 2, fields: 6, fieldSize: 8 * 1024 },
+  limits: { fileSize: MAX_GPX_SIZE_BYTES, files: 2, fields: 7, fieldSize: MAX_TRAIL_FIELD_BYTES },
 }).fields([{ name: 'file', maxCount: 1 }, { name: 'cover', maxCount: 1 }]));
