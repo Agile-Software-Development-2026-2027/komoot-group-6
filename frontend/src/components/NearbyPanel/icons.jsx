@@ -87,6 +87,51 @@ export function TrophyIcon() {
     </svg>
   );
 }
+
+// Crown on the avatar of the first place (decorative). Filled: the CSS can give the
+// fill its own color, different from the outline (currentColor).
+export function CrownIcon({ className }) {
+  return (
+    <svg {...LINE} className={className} fill="currentColor" strokeWidth="1.5" width="34" height="34">
+      <path d="M4.5 19.5V17L3 8.5l5 3.75L12 5.5l4 6.75 5-3.75L19.5 17v2.5z" />
+      <circle cx="3" cy="7.25" r="1.35" />
+      <circle cx="12" cy="4" r="1.35" />
+      <circle cx="21" cy="7.25" r="1.35" />
+    </svg>
+  );
+}
+
+// Person with a plus: an invitation to join (e.g. the leaderboard)
+export function UserPlusIcon() {
+  return (
+    <svg {...LINE} width="20" height="20">
+      <circle cx="10" cy="8" r="4" />
+      <path d="M3 20a7 7 0 0 1 12-4.9" />
+      <path d="M19 14v6M16 17h6" />
+    </svg>
+  );
+}
+
+// Circular arrow of the "Try again" buttons
+export function RefreshIcon() {
+  return (
+    <svg {...LINE} width="18" height="18">
+      <path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1L20.5 8.5" />
+      <path d="M20.5 3.5v5h-5" />
+    </svg>
+  );
+}
+
+// Exclamation mark in a circle, next to error messages
+export function AlertIcon() {
+  return (
+    <svg {...LINE} width="26" height="26">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5.5" />
+      <path d="M12 16.5h.01" />
+    </svg>
+  );
+}
 // Bell of the notifications (friend requests)
 export function BellIcon() {
   return (
