@@ -3,6 +3,7 @@ import request from 'supertest';
 
 vi.mock('../src/config/supabase.js', () => ({
   supabase: { auth: { getUser: vi.fn() } },
+  supabaseAsUser: vi.fn(),
 }));
 
 import app from '../src/app.js';
