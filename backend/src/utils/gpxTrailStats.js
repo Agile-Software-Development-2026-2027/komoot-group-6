@@ -1,17 +1,7 @@
-const EARTH_RADIUS_M = 6371008.8;
+import { DEFAULT_HIKER_LEVEL } from '../config/hikingPace.js';
+import { distanceM, estimateHikeTime } from './estimateHikeTime.js';
+
 const ELEVATION_THRESHOLD_M = 5;
-const FLAT_SPEED_KMH = 4;
-const CLIMB_SPEED_MH = 300;
-
-function radians(degrees) {
-  return degrees * Math.PI / 180;
-}
-
-function distanceM([lngA, latA], [lngB, latB]) {
-  const haversine = Math.sin(radians(latB - latA) / 2) ** 2
-    + Math.cos(radians(latA)) * Math.cos(radians(latB)) * Math.sin(radians(lngB - lngA) / 2) ** 2;
-  return 2 * EARTH_RADIUS_M * Math.asin(Math.sqrt(Math.min(1, haversine)));
-}
 
 // Keep every track and segment. Distance and elevation changes stop at segment boundaries.
 export function describeGpxTrail({ features }) {
@@ -46,18 +36,18 @@ export function describeGpxTrail({ features }) {
   }
   if (length < 1) return null;
 
-  const flatHours = length / 1000 / FLAT_SPEED_KMH;
-  const climbHours = ascent / CLIMB_SPEED_MH;
-  const hours = Math.max(flatHours, climbHours) + Math.min(flatHours, climbHours) / 2;
+  const geometry = lines.length === 1
+    ? { type: 'LineString', coordinates: lines[0] }
+    : { type: 'MultiLineString', coordinates: lines };
+  const estimated = estimateHikeTime(geometry, DEFAULT_HIKER_LEVEL);
+
   return {
-    geometry: lines.length === 1
-      ? { type: 'LineString', coordinates: lines[0] }
-      : { type: 'MultiLineString', coordinates: lines },
+    geometry,
     startPoint: lines[0][0].slice(0, 2),
     lengthM: Math.round(length),
     ascentM: highest === null ? null : Math.round(ascent),
     descentM: highest === null ? null : Math.round(descent),
     highestM: highest === null ? null : Math.round(highest),
-    durationMin: Math.max(1, Math.round(hours * 60)),
+    durationMin: estimated.durationMin,
   };
 }

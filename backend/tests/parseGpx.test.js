@@ -143,4 +143,75 @@ describe('parseGpx', () => {
         <trkpt lat="39.3570" lon="16.2295"/>
       </trkseg></trk>`), 'INVALID_COORDINATES');
   });
+
+  it('sets hasTime to true with valid timestamps and false when missing or invalid', () => {
+    const [withTime] = parseGpx(TRACK_WITH_ELEVATION).features;
+    expect(withTime.properties.hasTime).toBe(true);
+
+    const [withoutTime] = parseGpx(gpxFile(`
+      <trk><trkseg>
+        <trkpt lat="39.3561" lon="16.2280"/>
+        <trkpt lat="39.3570" lon="16.2295"/>
+      </trkseg></trk>`)).features;
+    expect(withoutTime.properties.hasTime).toBe(false);
+
+    const [invalidTime] = parseGpx(gpxFile(`
+      <trk><trkseg>
+        <trkpt lat="39.3561" lon="16.2280"><time>not-a-date</time></trkpt>
+        <trkpt lat="39.3570" lon="16.2295"><time>also-bad</time></trkpt>
+      </trkseg></trk>`)).features;
+    expect(invalidTime.properties.hasTime).toBe(false);
+  });
+
+  it('keeps times aligned with coordinates when a middle point has no <time>', () => {
+    const [track] = parseGpx(gpxFile(`
+      <trk><trkseg>
+        <trkpt lat="39.3561" lon="16.2280"><time>2026-10-12T09:00:00Z</time></trkpt>
+        <trkpt lat="39.3565" lon="16.2288"/>
+        <trkpt lat="39.3570" lon="16.2295"><time>2026-10-12T09:02:00Z</time></trkpt>
+      </trkseg></trk>`)).features;
+
+    expect(track.geometry.coordinates).toHaveLength(3);
+    expect(track.properties.hasTime).toBe(true);
+    expect(track.properties.coordinateProperties.times).toEqual([
+      '2026-10-12T09:00:00Z',
+      null,
+      '2026-10-12T09:02:00Z',
+    ]);
+  });
+
+  it('keeps times aligned across MultiLineString segments even if one segment has no <time>', () => {
+    const [track] = parseGpx(gpxFile(`
+      <trk>
+        <trkseg>
+          <trkpt lat="39.3561" lon="16.2280"/>
+          <trkpt lat="39.3570" lon="16.2295"/>
+        </trkseg>
+        <trkseg>
+          <trkpt lat="39.3600" lon="16.2300"><time>2026-10-12T10:00:00Z</time></trkpt>
+          <trkpt lat="39.3610" lon="16.2310"><time>2026-10-12T10:05:00Z</time></trkpt>
+        </trkseg>
+      </trk>`)).features;
+
+    expect(track.geometry.type).toBe('MultiLineString');
+    expect(track.properties.hasTime).toBe(true);
+    expect(track.properties.coordinateProperties.times).toEqual([
+      [null, null],
+      ['2026-10-12T10:00:00Z', '2026-10-12T10:05:00Z'],
+    ]);
+  });
+
+  it('extracts aligned <time> from routes (<rte>) too', () => {
+    const [route] = parseGpx(gpxFile(`
+      <rte>
+        <rtept lat="39.3561" lon="16.2280"><time>2026-10-12T09:00:00Z</time></rtept>
+        <rtept lat="39.3570" lon="16.2295"><time>2026-10-12T09:04:00Z</time></rtept>
+      </rte>`)).features;
+
+    expect(route.properties.hasTime).toBe(true);
+    expect(route.properties.coordinateProperties.times).toEqual([
+      '2026-10-12T09:00:00Z',
+      '2026-10-12T09:04:00Z',
+    ]);
+  });
 });

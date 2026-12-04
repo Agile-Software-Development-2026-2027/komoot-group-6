@@ -53,6 +53,57 @@ function hasValidCoordinates(geometry) {
   );
 }
 
+// Reads the trimmed <time> text of a GPX point (<trkpt> or <rtept>), or null if missing.
+function readPointTime(pointNode) {
+  const timeEl = pointNode.getElementsByTagName('time')[0];
+  const value = timeEl?.textContent?.trim();
+  return value || null;
+}
+
+// Extracts one time (or null) per valid point in a segment/route, keeping 1:1 alignment.
+// Returns null if fewer than 2 valid points (same rule as @tmcw/togeojson).
+function extractSegmentTimes(containerNode, pointTag) {
+  const pts = Array.from(containerNode.getElementsByTagName(pointTag));
+  const times = [];
+  for (const pt of pts) {
+    const lon = Number.parseFloat(pt.getAttribute('lon'));
+    const lat = Number.parseFloat(pt.getAttribute('lat'));
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+    times.push(readPointTime(pt));
+  }
+  return times.length >= 2 ? times : null;
+}
+
+// Extracts aligned times for every valid <trk> and <rte> in the exact order of gpx(doc).
+function extractAlignedTimes(doc) {
+  const result = [];
+
+  for (const trk of Array.from(doc.getElementsByTagName('trk'))) {
+    const segTimes = [];
+    for (const seg of Array.from(trk.getElementsByTagName('trkseg'))) {
+      const times = extractSegmentTimes(seg, 'trkpt');
+      if (times) segTimes.push(times);
+    }
+    if (segTimes.length > 0) {
+      result.push(segTimes.length === 1 ? segTimes[0] : segTimes);
+    }
+  }
+
+  for (const rte of Array.from(doc.getElementsByTagName('rte'))) {
+    const times = extractSegmentTimes(rte, 'rtept');
+    if (times) result.push(times);
+  }
+
+  return result;
+}
+
+// True if at least one point has a parseable timestamp.
+function hasValidTime(alignedTimes) {
+  if (!alignedTimes) return false;
+  const flat = Array.isArray(alignedTimes[0]) ? alignedTimes.flat() : alignedTimes;
+  return flat.some((t) => typeof t === 'string' && Number.isFinite(Date.parse(t)));
+}
+
 // Converts the text of a .gpx file into a GeoJSON FeatureCollection.
 // Coordinates are [longitude, latitude, elevation].
 export function parseGpx(text) {
@@ -63,24 +114,33 @@ export function parseGpx(text) {
   // Some apps save files with an invisible "BOM" character at the start:
   // the XML parser rejects it, so we remove it
   const doc = readXml(text.replace(/^\uFEFF/, ''));
-
+  
   // A valid XML file is not necessarily a GPX file
   if (doc.documentElement?.localName !== 'gpx') {
     throw new GpxParseError('The file is not a GPX file', 'NOT_GPX');
   }
-  
- 
+  const alignedTimesList = extractAlignedTimes(doc);
 
   const features = gpx(doc).features
-    .filter((feature) => LINE_TYPES.includes(feature.geometry?.type))
-    .map((feature) => ({
-      ...feature,
-      properties: {
-        ...feature.properties,
-        hasElevation: hasElevation(feature.geometry),
-      },
-    }));
+                  .filter((feature) => LINE_TYPES.includes(feature.geometry?.type))
+                  .map((feature, index) => {
+                    const alignedTimes = alignedTimesList[index];
+                    const hasTime = hasValidTime(alignedTimes);
+                    const properties = {
+                      ...feature.properties,
+                      hasElevation: hasElevation(feature.geometry),
+                      hasTime,
+                    };
+                    if (hasTime) {
+                      properties.coordinateProperties = {
+                        ...feature.properties?.coordinateProperties,
+                        times: alignedTimes,
+                      };
+                    }
+                    return {...feature, properties };
+                  });
 
+  
   if (features.length === 0) {
     throw new GpxParseError('The GPX file contains no track or route', 'NO_TRACK');
   }

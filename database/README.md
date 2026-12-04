@@ -14,7 +14,7 @@ Run the files in the **SQL Editor** of Supabase, one at a time, in this order:
 | 3 | `trails_read.sql` | `route_geojson` for GPX tracks, `get_trail` and `trails_in_bounds` |
 | 4 | `trails_nearby.sql` | `nearby_trails` (trails near a position) and its indexes |
 | 5 | `saved_trails.sql` | trails saved by the users |
-| 6 | `completed_trails.sql` | trails completed by the users |
+| 6 | `completed_trails.sql` | trails completed by the users (including timing, speed, point-by-point times and update rules) |
 | 7 | `trail_likes.sql` | likes of the trails and `trail_likes_summary` |
 | 8 | `checkpoints.sql` | trail waypoints/checkpoints (`checkpoints` table and `get_trail_checkpoints` RPC) |
 | 9 | `hikes_social.sql` | hikes, photos, comments on hikes, friendships (not used by the site yet) |
