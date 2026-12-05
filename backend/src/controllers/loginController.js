@@ -8,7 +8,8 @@ function toPublicUser(user) {
     id: user.id,
     email: user.email,
     username: user.user_metadata?.username ?? null,
-    displayName: user.user_metadata?.display_name ?? null,
+    // With Google there is no display_name: the name of the Google account is used.
+    displayName: user.user_metadata?.display_name ?? user.user_metadata?.full_name ?? null,
     birthDate: user.user_metadata?.birth_date ?? null,
     createdAt: user.created_at ?? null,
   };
@@ -173,4 +174,46 @@ export async function resetPassword(req, res) {
   }
 
   return res.json({ message: 'Password updated. You can now log in.' });
+}
+
+
+// Google login, step 1: sends the browser to the Google login page (through Supabase).
+// After the login Supabase brings the user back to the frontend page /auth/google,
+// with the tokens after the # of the URL.
+export async function googleLogin(req, res) {
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${process.env.FRONTEND_URL}/auth/google` },
+  });
+
+  if (error) {
+    return res.status(502).json({ error: 'Could not start the Google login. Please try again.' });
+  }
+
+  return res.redirect(data.url);
+}
+
+
+// Google login, step 2: the frontend takes the tokens from the URL and sends them here.
+// Supabase checks the access token, then the answer is the same as the normal login.
+export async function googleSession(req, res) {
+  const { access_token: accessToken, refresh_token: refreshToken, rememberMe = false } = req.body;
+
+  const { data, error } = await supabase.auth.getUser(accessToken);
+
+  if (error || !data?.user) {
+    return res.status(401).json({ error: 'Google login failed. Please try again.' });
+  }
+
+  // The token is valid: its expiry ("exp", in seconds) is read from the JWT.
+  const payload = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString());
+
+  return res.json({
+    user: toPublicUser(data.user),
+    session: toPublicSession(
+      { access_token: accessToken, refresh_token: refreshToken, expires_at: payload.exp },
+      nowInSeconds(),
+      rememberMe
+    ),
+  });
 }

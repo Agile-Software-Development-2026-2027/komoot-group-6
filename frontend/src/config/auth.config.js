@@ -1,6 +1,9 @@
 // storage key used to save the current session in localStorage or sessionStorage
 export const STORAGE_KEY = 'auth.session';
 
+// storage key used to save the "Remember me" choice in sessionStorage during the Google login
+export const GOOGLE_REMEMBER_ME_KEY = 'auth.googleRememberMe';
+
 // storage key used to save the timestamp of the last user activity in localStorage
 export const ACTIVITY_KEY = 'auth.lastActivity';
 
