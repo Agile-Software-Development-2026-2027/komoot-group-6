@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/useAuth.js';
-import { uploadTrail, validateGpxFile } from '../../services/trailUploadsService.js';
+import {
+  completeTrailFromGpx,
+  uploadTrail,
+  validateGpxFile,
+} from '../../services/trailUploadsService.js';
+import { formatDuration } from '../../utils/formatTrail.js';
 import { prepareTrailCover } from '../../utils/prepareTrailCover.js';
 import { routeToSvgPath } from '../../utils/routePath.js';
 import { CloseIcon, TrailsIcon } from '../NearbyPanel/icons.jsx';
@@ -16,8 +21,18 @@ const STATUS = {
   saving: 'Saving…',
   failed: 'Save failed',
   saved: 'Saved',
-  duplicate: 'Already present',
+  duplicate: 'Already on map',
+  completing: 'Saving hike…',
+  completed: 'Completed',
+  skipped: 'Kept previous',
 };
+
+function formatTimingLine(timing) {
+  if (!timing || !Number.isFinite(timing.durationMin)) return null;
+  const duration = formatDuration(timing.durationMin);
+  const speed = Number.isFinite(timing.avgSpeedKmh) ? ` · ${timing.avgSpeedKmh} km/h` : '';
+  return `${duration}${speed}`;
+}
 
 function complete({ name, description, difficulty, coverImage, preparingPhoto }) {
   return Boolean(name.trim() && description.trim() && difficulty && coverImage && !preparingPhoto);
@@ -41,6 +56,9 @@ function queuedFile(file) {
     coverImage: null,
     routeFeature: null,
     waypoints: [],
+    timing: null,
+    duplicate: null,
+    completionResult: null,
     status: 'checking',
   };
 }
@@ -82,9 +100,11 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
   const selected = entries.find(({ id }) => id === selectedId) ?? entries[0];
   const ready = entries.filter(({ status }) => status === 'ready');
   const checking = entries.some(({ status }) => status === 'checking');
+  const completing = entries.some(({ status }) => status === 'completing');
+  const busy = saving || completing;
   const missingDetails = ready.some((entry) => !complete(entry));
-  const canSave = !saving && !checking && !missingDetails && ready.length > 0;
-  const savedCount = entries.filter(({ status }) => status === 'saved').length;
+  const canSave = !busy && !checking && !missingDetails && ready.length > 0;
+  const savedCount = entries.filter(({ status }) => status === 'saved' || status === 'completed').length;
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -100,7 +120,7 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
   }
 
   async function addFiles(list) {
-    if (saving || checking || !list.length) return;
+    if (busy || checking || !list.length) return;
     const available = MAX_FILES - entries.length;
     const added = Array.from(list).slice(0, available).map(queuedFile);
     setNotice(list.length > available ? `You can add up to ${MAX_FILES} files at a time.` : '');
@@ -112,16 +132,55 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
       try {
         if (!/\.gpx$/i.test(entry.filename)) throw new Error('Choose a .gpx file.');
         if (entry.file.size > MAX_FILE_MB * 1024 * 1024) throw new Error('This file exceeds 5 MB.');
-        const { features } = await validateGpxFile(authFetch, entry.file);
+        const { features, analysis } = await validateGpxFile(authFetch, entry.file);
         const trackName = features[0]?.properties?.name?.trim();
-        update(entry.id, {
-          status: 'ready',
-          name: trackName?.slice(0, 100) || entry.name,
-          preview: gpxPreview(features),
-          routeFeature: gpxRouteFeature(features),
-        });
+        const timing = analysis?.timing ?? null;
+        const duplicate = analysis?.duplicate ?? null;
+
+        if (duplicate?.trailId) {
+          update(entry.id, {
+            status: 'duplicate',
+            name: duplicate.name || trackName?.slice(0, 100) || entry.name,
+            timing,
+            duplicate,
+            existingTrailId: duplicate.trailId,
+          });
+        } else {
+          update(entry.id, {
+            status: 'ready',
+            name: trackName?.slice(0, 100) || entry.name,
+            timing,
+            preview: gpxPreview(features),
+            routeFeature: gpxRouteFeature(features),
+          });
+        }
       } catch (error) {
         update(entry.id, { status: 'invalid', error: error.message });
+      }
+    }
+  }
+
+  async function confirmDuplicateCompletion(entry, overwrite) {
+    if (busy || !entry.file || !entry.duplicate?.trailId) return;
+    update(entry.id, { status: 'completing', error: '' });
+    try {
+      const result = await completeTrailFromGpx(authFetch, entry.duplicate.trailId, entry.file, { overwrite });
+      update(entry.id, {
+        status: 'completed',
+        completionResult: result,
+        file: null,
+        error: '',
+      });
+      onSaved?.();
+    } catch (error) {
+      if (error.status === 409) {
+        update(entry.id, {
+          status: 'duplicate',
+          duplicate: { ...entry.duplicate, alreadyCompleted: true },
+          error: '',
+        });
+      } else {
+        update(entry.id, { status: 'duplicate', error: error.message });
       }
     }
   }
@@ -156,7 +215,21 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
           changed = true;
         } catch (error) {
           const existingTrailId = error.data?.existingTrailId;
-          update(entry.id, { status: existingTrailId ? 'duplicate' : 'ready', error: error.message, existingTrailId });
+          if (existingTrailId) {
+            update(entry.id, {
+              status: 'duplicate',
+              error: '',
+              existingTrailId,
+              duplicate: {
+                trailId: existingTrailId,
+                name: error.data?.existingTrailName || entry.name,
+                alreadyCompleted: false,
+                previousCompletion: null,
+              },
+            });
+          } else {
+            update(entry.id, { status: 'ready', error: error.message });
+          }
         }
       }
       if (changed) onSaved();
@@ -167,12 +240,12 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
 
   function closeDialog(event) {
     event.preventDefault();
-    if (saving) return;
+    if (busy) return;
     dialogRef.current.close();
     onClose();
   }
 
-  const canAdd = !saving && !checking && entries.length < MAX_FILES;
+  const canAdd = !busy && !checking && entries.length < MAX_FILES;
   return (
     <dialog
       ref={dialogRef}
@@ -248,20 +321,141 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
 
             <section className={styles.editor} aria-label={`Details for ${selected.filename}`}>
               {selected.error && <p className={styles.error} role="alert">{selected.error}</p>}
-              {selected.existingTrailId && (
-                <Link to={`/trails/${encodeURIComponent(selected.existingTrailId)}`} className={styles.link}>
-                  View existing trail
-                </Link>
-              )}
               {selected.status === 'checking' && <p className={styles.hint} role="status">Validating this GPX file…</p>}
+
+              {(selected.status === 'duplicate' || selected.status === 'completing') && selected.duplicate && (
+                <div className={styles.duplicateCard}>
+                  <strong className={styles.duplicateTitle}>
+                    {selected.duplicate.alreadyCompleted
+                      ? `You already completed ${selected.duplicate.name || selected.name}`
+                      : `Trail already exists: ${selected.duplicate.name || selected.name}`}
+                  </strong>
+                  <p className={styles.hint}>
+                    {selected.duplicate.alreadyCompleted
+                      ? 'Do you want to overwrite your previous results for this hike?'
+                      : 'This route matches an existing trail on the map. Would you like to mark it as completed?'}
+                  </p>
+
+                  {selected.duplicate.alreadyCompleted && selected.duplicate.previousCompletion && (
+                    <div className={styles.timingCompare}>
+                      <div className={styles.timingRow}>
+                        <span>Previous result</span>
+                        <strong>
+                          {formatTimingLine(selected.duplicate.previousCompletion) ?? 'No time recorded'}
+                          {selected.duplicate.previousCompletion.durationMin != null
+                            ? (selected.duplicate.previousCompletion.isEstimated ? ' (estimated)' : ' (GPX)')
+                            : ''}
+                        </strong>
+                      </div>
+                      {selected.timing && (
+                        <div className={styles.timingRow}>
+                          <span>New GPX</span>
+                          <strong>
+                            {formatTimingLine(selected.timing)}
+                            {selected.timing.isEstimated ? ' (estimated)' : ' (from GPX)'}
+                          </strong>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {!selected.duplicate.alreadyCompleted && selected.timing && (
+                    <div className={styles.timingBanner}>
+                      <span className={styles.timingBadge} data-estimated={selected.timing.isEstimated}>
+                        {selected.timing.isEstimated ? 'Estimated for your level' : 'Recorded in GPX'}
+                      </span>
+                      <strong>{formatTimingLine(selected.timing)}</strong>
+                    </div>
+                  )}
+
+                  <div className={styles.duplicateActions}>
+                    <button
+                      type="button"
+                      className={styles.primary}
+                      disabled={busy}
+                      onClick={() => confirmDuplicateCompletion(selected, Boolean(selected.duplicate.alreadyCompleted))}
+                    >
+                      {selected.status === 'completing'
+                        ? 'Saving…'
+                        : selected.duplicate.alreadyCompleted
+                          ? 'Overwrite results'
+                          : 'Mark as completed'}
+                    </button>
+                    {selected.duplicate.alreadyCompleted && (
+                      <button
+                        type="button"
+                        className={styles.outline}
+                        disabled={busy}
+                        onClick={() => update(selected.id, { status: 'skipped', file: null, error: '' })}
+                      >
+                        No, keep previous
+                      </button>
+                    )}
+                    <Link to={`/trails/${encodeURIComponent(selected.duplicate.trailId)}`} className={styles.link}>
+                      View existing trail
+                    </Link>
+                  </div>
+                </div>
+              )}
+
+              {selected.status === 'completed' && (
+                <div className={styles.success}>
+                  <strong>{selected.duplicate?.name || selected.name}</strong>
+                  <p>
+                    {selected.completionResult?.overwritten
+                      ? 'Your hike results have been updated (points unchanged).'
+                      : `Marked as completed (+${selected.completionResult?.pointsEarned ?? 0} pts).`}
+                  </p>
+                  {selected.completionResult?.levelUp && (
+                    <p>
+                      Level up! You reached level {selected.completionResult.level}
+                      {selected.completionResult.levelName ? ` (${selected.completionResult.levelName})` : ''}.
+                    </p>
+                  )}
+                  {selected.completionResult?.durationMin != null && (
+                    <p className={styles.hint}>
+                      {formatTimingLine(selected.completionResult)}
+                      {selected.completionResult.isEstimated ? ' · estimated for your level' : ' · recorded from GPX'}
+                    </p>
+                  )}
+                  {selected.existingTrailId && (
+                    <Link to={`/trails/${encodeURIComponent(selected.existingTrailId)}`} className={styles.link}>
+                      View trail
+                    </Link>
+                  )}
+                </div>
+              )}
+
+              {selected.status === 'skipped' && (
+                <div className={styles.duplicateCard}>
+                  <strong className={styles.duplicateTitle}>{selected.duplicate?.name || selected.name}</strong>
+                  <p className={styles.hint}>Kept your previous hike results unchanged.</p>
+                  {selected.existingTrailId && (
+                    <Link to={`/trails/${encodeURIComponent(selected.existingTrailId)}`} className={styles.link}>
+                      View existing trail
+                    </Link>
+                  )}
+                </div>
+              )}
+
               {(selected.status === 'ready' || selected.status === 'saving') && (
-                <TrailUploadFields
-                  key={selected.id}
-                  trail={selected}
-                  disabled={saving}
-                  onChange={(fields) => update(selected.id, { ...fields, error: '' })}
-                  onPhoto={(file) => choosePhoto(selected.id, file)}
-                />
+                <>
+                  {selected.timing && (
+                    <div className={styles.timingBanner}>
+                      <span className={styles.timingBadge} data-estimated={selected.timing.isEstimated}>
+                        {selected.timing.isEstimated ? 'Estimated for your level' : 'Time from GPX'}
+                      </span>
+                      <strong>{formatTimingLine(selected.timing)}</strong>
+                    </div>
+                  )}
+                  <TrailUploadFields
+                    key={selected.id}
+                    trail={selected}
+                    disabled={saving}
+                    onChange={(fields) => update(selected.id, { ...fields, error: '' })}
+                    onPhoto={(file) => choosePhoto(selected.id, file)}
+                  />
+                </>
               )}
               {selected.status === 'saved' && (
                 <div className={styles.success}>
@@ -284,7 +478,7 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
       {selected && (
         <footer className={styles.footer}>
           <p className={styles.hint} role="status">
-            {saving ? 'Saving trails…' : missingDetails
+            {busy ? 'Saving…' : missingDetails
               ? 'Complete the details for each valid file.'
               : `${savedCount} saved · ${ready.length} ready`}
           </p>
@@ -294,7 +488,7 @@ export default function GpxUploadDialog({ onClose, onSaved, onShowTrail }) {
               Save {ready.length === 1 ? 'trail' : 'trails'}
             </button>
           ) : (
-            <button type="button" className={styles.outline} onClick={closeDialog}>Done</button>
+            <button type="button" className={styles.outline} disabled={busy} onClick={closeDialog}>Done</button>
           )}
         </footer>
       )}
