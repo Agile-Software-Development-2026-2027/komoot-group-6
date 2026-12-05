@@ -26,6 +26,16 @@ function ageOn(birth, today) {
   return age;
 }
 
+// Returns the error message for the username, or null if it is valid.
+// Also used by validateCompleteProfile (Google sign-up): same rules for everyone.
+export function usernameError(value) {
+  if (typeof value !== 'string' || !value.trim()) return 'The username is required';
+  if (!USERNAME_RE.test(value)) {
+    return `The username must be ${USERNAME_LENGTH.min}–${USERNAME_LENGTH.max} characters long: letters, numbers, or underscores`;
+  }
+  return null;
+}
+
 // Returns the error message for the birth date, or null if it is valid
 export function birthDateError(value, now = new Date()) {
   if (typeof value !== 'string' || !value) return 'The birth date is required';
@@ -70,13 +80,9 @@ export function validateRegister(req, res, next) {
   }
 
   // The username is required
-  if (typeof username !== 'string' || !username.trim()) {
-    return fail('The username is required');
-  }
-  if (!USERNAME_RE.test(username)) {
-    return fail(
-      `The username must be ${USERNAME_LENGTH.min}–${USERNAME_LENGTH.max} characters long: letters, numbers, or underscores`,
-    );
+  const usernameMessage = usernameError(username);
+  if (usernameMessage) {
+    return fail(usernameMessage);
   }
 
   // The birth date is required and the user must be old enough

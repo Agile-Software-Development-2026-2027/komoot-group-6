@@ -9,6 +9,7 @@ import {
   USERNAME_MIN_LENGTH,
 } from '../config/auth.config.js';
 import { registerUser } from '../services/authService.js';
+import { GOOGLE_LOGIN_URL } from '../services/loginService.js';
 import { birthDateLimits, validateRegisterForm } from '../utils/validateRegisterForm.js';
 import './AuthPages.css';
 
@@ -159,6 +160,14 @@ export default function RegisterPage() {
         <button type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Creating your account...' : 'Sign up'}
         </button>
+
+        <p className="auth-divider">or</p>
+
+        {/* Same link as the Login page: the first Google access creates the account,
+            then the user completes the profile (username and birth date) */}
+        <a className="google-button" href={GOOGLE_LOGIN_URL}>
+          Continue with Google
+        </a>
 
         <p className="auth-switch">
           Already have an account? <Link to="/login">Log in</Link>

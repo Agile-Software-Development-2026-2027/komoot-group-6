@@ -3,7 +3,7 @@ import { SESSION_MAX_AGE_SECONDS, REMEMBER_ME_MAX_AGE_SECONDS } from '../config/
 
 // Prepares the user to send to the frontend: the same fields as registration
 // (id, email) plus username and display name, saved at sign-up.
-function toPublicUser(user) {
+export function toPublicUser(user) {
   return {
     id: user.id,
     email: user.email,
