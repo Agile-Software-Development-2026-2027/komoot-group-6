@@ -217,7 +217,7 @@ test('the bookmark saves the trail to the profile', async () => {
 
 async function completeCratiTrail() {
   fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Complete with estimated time' }));
   await act(() => vi.advanceTimersByTimeAsync(0));
 }
 
@@ -239,7 +239,7 @@ test('shows the earned points immediately, then the new level and total until th
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(mock.authFetch).toHaveBeenCalledWith('/profile/completed-trails', {
     method: 'POST',
-    body: { trailId: 't1', durationMin: 95 },
+    body: { trailId: 't1' },
   });
   expect(mock.authFetch).toHaveBeenCalledWith('/profile/points');
 

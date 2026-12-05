@@ -1,22 +1,20 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SAVE_MESSAGE_MS } from '../../config/ui.config.js';
 import { useTrailCover } from '../../hooks/useTrailCover.js';
+import { completeTrailFromGpx } from '../../services/trailUploadsService.js';
 import {
   estimateDurationMin,
   formatDistance,
   formatDuration,
   formatElevation,
 } from '../../utils/formatTrail.js';
-import formStyles from '../GpxUpload/GpxUploadDialog.module.css';
 import TrailDetailsLink from '../TrailPage/TrailDetailsLink.jsx';
+import CompleteTrailDialog from './CompleteTrailDialog.jsx';
 import { DIFFICULTY_LABELS } from './difficulty.js';
 import { BookmarkIcon, CheckIcon, ClimbIcon, ClockIcon, DistanceIcon, PinIcon } from './icons.jsx';
 import styles from './NearbyPanel.module.css';
 
 
-const MAX_HOURS = 99;
-const MAX_MINUTES = 59;
-const MAX_DURATION_MIN = MAX_HOURS * 60 + MAX_MINUTES;
 const SAVE_LABELS = { save: 'Save', saving: 'Saving...', saved: 'Saved', removing: 'Removing...' };
 
 // Message read by screen readers after a click on the bookmark (it is not shown on screen:
@@ -88,6 +86,7 @@ export default function TrailCard({
   onUnsave,
   isSaved: isSavedInProfile = false,
   onComplete,
+  onCompleteWithGpx,
   onUncomplete,
   onToggleComplete,
   isCompleted = false,
@@ -104,15 +103,11 @@ export default function TrailCard({
   const [saveMessage, setSaveMessage] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [completionError, setCompletionError] = useState('');
-  const durationDialog = useRef(null);
-  const durationTitle = useId();
-  const durationHint = durationTitle + '-estimate';
+  const [dialogOpen, setDialogOpen] = useState(false);
   const [localDone, setLocalDone] = useState(null);
   const [failedImage, setFailedImage] = useState(null);
   const imageUrl = useTrailCover(trail, authFetch);
   const estimatedDuration = trail.estDurationMin ?? estimateDurationMin(trail.lengthM, trail.elevationGainM);
-  const canSuggestDuration = Number.isInteger(estimatedDuration)
-    && estimatedDuration > 0 && estimatedDuration <= MAX_DURATION_MIN;
 
   // Until the user clicks, the profile decides:
   // so the bookmark fills in even when the saved list arrives after the card
@@ -159,43 +154,43 @@ export default function TrailCard({
       return;
     }
     setCompletionError('');
-    const dialog = durationDialog.current;
-    const form = dialog.querySelector('form');
-    form.reset();
-    dialog.showModal();
-    form.elements.minutes.focus();
-    form.elements.minutes.select();
+    setDialogOpen(true);
   }
 
-  function handleDurationSubmit(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
-
-    const fields = new FormData(form);
-    const durationMin = Number(fields.get('hours')) * 60 + Number(fields.get('minutes'));
-    if (durationMin < 1) {
-      setCompletionError('Enter a duration of at least one minute.');
-      return;
+  async function handleCompleteWithGpx(file) {
+    if (actionLoading) return;
+    setActionLoading(true);
+    setCompletionError('');
+    try {
+      if (onCompleteWithGpx) {
+        await onCompleteWithGpx(trail.id, file);
+      } else if (authFetch) {
+        await completeTrailFromGpx(authFetch, trail.id, file, { overwrite: false });
+      }
+      setLocalDone(true);
+      setDialogOpen(false);
+    } catch (error) {
+      setCompletionError(error.message || 'Could not complete the trail with this GPX. Try again.');
+    } finally {
+      setActionLoading(false);
     }
-    void handleToggle(true, durationMin);
   }
 
-  async function handleToggle(targetDone, durationMin) {
+  async function handleToggle(targetDone) {
     if (actionLoading || (!onToggleComplete && !onComplete && !onUncomplete)) return;
     setActionLoading(true);
     setCompletionError('');
     try {
       if (onToggleComplete) {
-        if (targetDone) await onToggleComplete(trail.id, true, durationMin);
+        if (targetDone) await onToggleComplete(trail.id, true);
         else await onToggleComplete(trail.id, false);
       } else if (targetDone && onComplete) {
-        await onComplete(trail.id, durationMin);
+        await onComplete(trail.id);
       } else if (!targetDone && onUncomplete) {
         await onUncomplete(trail.id);
       }
       setLocalDone(targetDone);
-      if (targetDone) durationDialog.current?.close();
+      if (targetDone) setDialogOpen(false);
     } catch {
       setCompletionError(targetDone
         ? 'Could not complete the trail. Try again.'
@@ -322,62 +317,19 @@ export default function TrailCard({
       {isDone && completionAlert}
 
       {(onToggleComplete || onComplete) && (
-        <dialog
-          ref={durationDialog}
-          className={`${formStyles.dialog} ${styles.durationDialog}`}
-          aria-labelledby={durationTitle}
-          aria-describedby={canSuggestDuration ? durationHint : undefined}
-          onCancel={(event) => { if (actionLoading) event.preventDefault(); }}
-        >
-          <form onSubmit={handleDurationSubmit}>
-            <header className={formStyles.header}>
-              <div>
-                <h2 id={durationTitle}>Complete trail</h2>
-                <p className={styles.durationTrail}>{trail.name}</p>
-                {canSuggestDuration && (
-                  <p id={durationHint} className={styles.durationTrail}>Estimated time · {formatDuration(estimatedDuration)}</p>
-                )}
-              </div>
-            </header>
-            <div className={formStyles.body}>
-              <fieldset className={`${formStyles.pair} ${styles.durationFields}`} disabled={actionLoading}>
-                <label className={formStyles.field}>
-                  Hours
-                  <input
-                    name="hours"
-                    type="number"
-                    min="0"
-                    max={MAX_HOURS}
-                    inputMode="numeric"
-                    placeholder="0"
-                    defaultValue={canSuggestDuration ? Math.floor(estimatedDuration / 60) : ''}
-                  />
-                </label>
-                <label className={formStyles.field}>
-                  Minutes
-                  <input
-                    name="minutes"
-                    type="number"
-                    min="0"
-                    max={MAX_MINUTES}
-                    inputMode="numeric"
-                    placeholder="00"
-                    defaultValue={canSuggestDuration ? estimatedDuration % 60 : ''}
-                  />
-                </label>
-              </fieldset>
-              {completionAlert}
-            </div>
-            <footer className={formStyles.footer}>
-              <button type="button" className={formStyles.outline} disabled={actionLoading} onClick={() => durationDialog.current.close()}>
-                Cancel
-              </button>
-              <button type="submit" className={formStyles.primary} disabled={actionLoading}>
-                {actionLoading ? 'Completing...' : 'Complete trail'}
-              </button>
-            </footer>
-          </form>
-        </dialog>
+        <CompleteTrailDialog
+          open={dialogOpen}
+          trail={trail}
+          estimatedDuration={estimatedDuration}
+          loading={actionLoading}
+          error={completionError}
+          onClose={() => {
+            setDialogOpen(false);
+            setCompletionError('');
+          }}
+          onCompleteEstimated={() => handleToggle(true)}
+          onCompleteWithGpx={handleCompleteWithGpx}
+        />
       )}
     </article>
   );
