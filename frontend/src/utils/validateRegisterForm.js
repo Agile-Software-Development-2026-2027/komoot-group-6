@@ -65,6 +65,16 @@ export function birthDateError(value, now = new Date()) {
 }
 
 
+// Returns the error message for the username (already trimmed), or null if it is valid.
+// Also used by the "Complete your profile" page: same rules for everyone.
+export function usernameError(username) {
+  if (!username) return 'Username is required';
+  if (!USERNAME_RE.test(username)) {
+    return `${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} characters: letters, numbers or underscore`;
+  }
+  return null;
+}
+
 export function validateRegisterForm(values) {
   const errors = {};
   const email = values.email.trim();
@@ -93,14 +103,32 @@ export function validateRegisterForm(values) {
     errors.confirmPassword = 'The passwords do not match';
   }
 
- 
-  if (!username) {
-    errors.username = 'Username is required';
-  } else if (!USERNAME_RE.test(username)) {
-    errors.username = `${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} characters: letters, numbers or underscore`;
+
+  const usernameMessage = usernameError(username);
+  if (usernameMessage) {
+    errors.username = usernameMessage;
   }
 
  
+  const birthDateMessage = birthDateError(values.birthDate);
+  if (birthDateMessage) {
+    errors.birthDate = birthDateMessage;
+  }
+
+  return errors;
+}
+
+
+// Checks the "Complete your profile" form (users who signed up with Google):
+// only username and birth date, with the same rules as the sign-up form.
+export function validateCompleteProfileForm(values) {
+  const errors = {};
+
+  const usernameMessage = usernameError(values.username.trim());
+  if (usernameMessage) {
+    errors.username = usernameMessage;
+  }
+
   const birthDateMessage = birthDateError(values.birthDate);
   if (birthDateMessage) {
     errors.birthDate = birthDateMessage;

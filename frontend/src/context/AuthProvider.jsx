@@ -192,6 +192,10 @@ export function AuthProvider({ children }) {
     [persist, setLastActivity]
   );
 
+  // Replaces the logged-in user with new data from the backend
+  // (e.g. after "Complete your profile"): the session does not change.
+  const updateUser = useCallback((nextUser) => setUser(nextUser), []);
+
   // Logout: avvisa il backend, poi cancella la sessione locale anche se la chiamata fallisce, perché l'utente ha chiesto di uscire.
   const logout = useCallback(async () => {
     const token = sessionRef.current?.access_token;
@@ -307,8 +311,9 @@ export function AuthProvider({ children }) {
       loginWithGoogle,
       logout,
       authFetch,
+      updateUser,
     }),
-    [user, session, loading, sessionExpired, login, loginWithGoogle, logout, authFetch]
+    [user, session, loading, sessionExpired, login, loginWithGoogle, logout, authFetch, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
