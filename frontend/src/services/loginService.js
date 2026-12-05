@@ -44,3 +44,15 @@ export function resetPassword({ accessToken, password }) {
     body: { access_token: accessToken, password },
   });
 }
+
+// Backend address that starts the Google login.
+// It is opened as a link (not with fetch) because the browser has to leave the site.
+export const GOOGLE_LOGIN_URL = `${import.meta.env.VITE_API_URL}/auth/google`;
+
+// Sends to the backend the tokens received from Supabase after the Google login.
+export function loginWithGoogleTokens({ accessToken, refreshToken, rememberMe = false }) {
+  return apiRequest('/auth/google', {
+    method: 'POST',
+    body: { access_token: accessToken, refresh_token: refreshToken, rememberMe },
+  });
+}

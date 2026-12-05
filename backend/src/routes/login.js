@@ -6,11 +6,14 @@ import {
   logout,
   forgotPassword,
   resetPassword,
+  googleLogin,
+  googleSession,
 } from '../controllers/loginController.js';
 import { validateLogin } from '../middlewares/validateLogin.js';
 import { validateRefresh } from '../middlewares/validateRefresh.js';
 import { validateForgotPassword } from '../middlewares/validateForgotPassword.js';
 import { validateResetPassword } from '../middlewares/validateResetPassword.js';
+import { validateGoogleSession } from '../middlewares/validateGoogleSession.js';
 import { requireAuth } from '../middlewares/requireAuth.js';
 
 const router = Router();
@@ -25,5 +28,9 @@ router.post('/refresh', validateRefresh, refresh);
 // Recupero password
 router.post('/forgot-password', validateForgotPassword, forgotPassword);
 router.post('/reset-password', validateResetPassword, resetPassword);
+
+// Google login
+router.get('/google', googleLogin);
+router.post('/google', validateGoogleSession, googleSession);
 
 export default router;
