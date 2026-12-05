@@ -38,6 +38,11 @@ vi.mock('../components/TrailPage/TrailMap.jsx', () => ({
   default: ({ trail }) => <div data-testid="trail-map">{trail.geometry.type}</div>,
 }));
 vi.mock('./HomePage.jsx', () => ({ default: () => null }));
+// The whole App also checks that the profile is complete (Google sign-up): here it always is
+vi.mock('../components/RequireCompleteProfile.jsx', async () => {
+  const { Outlet } = await import('react-router-dom');
+  return { default: () => <Outlet /> };
+});
 
 const TRAIL_ID = 'f4ef6996-f2e9-4462-9d86-a56d15cbaff2';
 const COMMENT = {
