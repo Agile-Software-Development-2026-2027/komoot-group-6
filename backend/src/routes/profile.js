@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   completeTrail,
+  completeTrailFromGpx,
   getCompletedTrails,
   getSavedTrails,
   getVisibility,
@@ -12,8 +13,10 @@ import {
   getProfilePoints,
   getPublicProfile,
 } from '../controllers/profileController.js';
+import { readGpx } from '../controllers/gpxController.js';
 import { requireAuth } from '../middlewares/requireAuth.js';
-import { validateCompleteTrail } from '../middlewares/validateCompleteTrail.js';
+import { uploadCompletionGpx } from '../middlewares/uploadGpx.js';
+import { validateCompleteTrail, validateCompleteTrailFromGpx } from '../middlewares/validateCompleteTrail.js';
 import { validateSaveTrail } from '../middlewares/validateSaveTrail.js';
 import { validateVisibility } from '../middlewares/validateVisibility.js';
 import { listUploadedTrails } from '../controllers/uploadedTrailsController.js';
@@ -25,6 +28,14 @@ router.post('/saved-trails', requireAuth, validateSaveTrail, saveTrail);
 router.get('/saved-trails', requireAuth, getSavedTrails);
 router.delete('/saved-trails/:trailId', requireAuth, unsaveTrail);
 router.post('/completed-trails', requireAuth, validateCompleteTrail, completeTrail);
+router.post(
+  '/completed-trails/from-gpx',
+  requireAuth,
+  uploadCompletionGpx,
+  readGpx,
+  validateCompleteTrailFromGpx,
+  completeTrailFromGpx
+);
 router.get('/completed-trails', requireAuth, getCompletedTrails);
 router.delete('/completed-trails/:trailId', requireAuth, uncompleteTrail);
 router.get('/uploaded-trails', requireAuth, listUploadedTrails);

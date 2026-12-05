@@ -164,7 +164,7 @@ describe('POST /api/profile/completed-trails', () => {
     //expect(insert).toHaveBeenCalledWith({ user_id: 'abc-123', trail_id: TRAIL_ID });
     expect(insert).toHaveBeenCalledWith({user_id: 'abc-123',trail_id: TRAIL_ID,points_earned: 75});
     expect(trailSelect).toHaveBeenCalledWith(
-  'difficulty, length_m'
+  'difficulty, length_m, route_geojson'
 );
 
 expect(trailEq).toHaveBeenCalledWith(
@@ -311,7 +311,9 @@ describe('GET /api/profile/completed-trails', () => {
     expect(res.body).toEqual(mockData);
     expect(supabaseAsUser).toHaveBeenCalledWith('access-123');
     expect(from).toHaveBeenCalledWith('completed_trails');
-    expect(select).toHaveBeenCalledWith('trail_id, completed_at, duration_min');
+    expect(select).toHaveBeenCalledWith(
+      'trail_id, completed_at, duration_min, duration_sec, avg_speed_kmh, duration_is_estimated'
+    );
     expect(order).toHaveBeenCalledWith('completed_at', { ascending: false });
   });
 
