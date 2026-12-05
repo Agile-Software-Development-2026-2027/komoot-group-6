@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import FormField from '../components/FormField.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { validateLoginForm } from '../utils/validateLoginForm.js';
+import { GOOGLE_LOGIN_URL } from '../services/loginService.js';
+import { GOOGLE_REMEMBER_ME_KEY } from '../config/auth.config.js';
 import './AuthPages.css';
 
 // Initial (empty) values of the form fields
@@ -38,6 +40,12 @@ export default function LoginPage() {
     setValues((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     // Clears the error of that field while the user fixes it
     setErrors((prev) => ({ ...prev, [name]: undefined }));
+  }
+
+  // Saves "Remember me" before leaving the site for the Google login:
+  // the page /auth/google reads it when the user comes back.
+  function handleGoogleClick() {
+    sessionStorage.setItem(GOOGLE_REMEMBER_ME_KEY, String(values.rememberMe));
   }
 
   async function handleSubmit(event) {
@@ -119,6 +127,13 @@ export default function LoginPage() {
         <button type="submit" disabled={isSubmitting}>
           {isSubmitting ? 'Logging in...' : 'Log in'}
         </button>
+
+        <p className="auth-divider">or</p>
+
+        {/* A link, not a button: the browser leaves the site and the backend sends it to Google */}
+        <a className="google-button" href={GOOGLE_LOGIN_URL} onClick={handleGoogleClick}>
+          Continue with Google
+        </a>
 
         <p className="auth-switch">
           Don't have an account? <Link to="/register">Sign up</Link>
