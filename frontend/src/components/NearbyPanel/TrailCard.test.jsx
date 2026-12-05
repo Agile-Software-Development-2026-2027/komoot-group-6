@@ -24,13 +24,8 @@ if (!HTMLDialogElement.prototype.showModal) {
 
 afterEach(cleanup);
 
-function openDurationDialog() {
+function openCompletionDialog() {
   fireEvent.click(screen.getByRole('button', { name: 'Mark as completed Sentiero del Crati' }));
-}
-
-function confirmDuration(minutes = 45) {
-  fireEvent.change(screen.getByRole('spinbutton', { name: 'Minutes' }), { target: { value: minutes } });
-  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
 }
 
 test('shows name, difficulty, estimated time, length, elevation gain and distance', () => {
@@ -193,21 +188,18 @@ test('a trail that is already saved starts as Saved and a click removes it', asy
   expect(screen.getByRole('status')).toHaveTextContent('Trail removed from saved');
 });
 
-test('marking a hike as completed: Mark as completed → Completing... → Completed', async () => {
+test('marking a hike as completed with backend estimated time: Mark as completed → Completing... → Completed', async () => {
   let finishComplete;
   const onComplete = vi.fn(() => new Promise((resolve) => { finishComplete = resolve; }));
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
 
-  openDurationDialog();
-  expect(screen.getByRole('spinbutton', { name: 'Hours' })).toHaveValue(3);
-  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue(15);
-  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveFocus();
+  openCompletionDialog();
+  expect(screen.getByRole('dialog', { name: 'Complete trail' })).toBeInTheDocument();
   expect(onComplete).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByRole('spinbutton', { name: 'Hours' }), { target: { value: 1 } });
-  confirmDuration(35);
 
-  expect(onComplete).toHaveBeenCalledWith('t1', 95);
-  expect(screen.getByRole('button', { name: 'Completing...' })).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'Complete with estimated time' }));
+  expect(onComplete).toHaveBeenCalledWith('t1');
+  expect(screen.getAllByRole('button', { name: 'Completing...' })[0]).toBeDisabled();
 
   await act(async () => finishComplete());
 
@@ -216,42 +208,28 @@ test('marking a hike as completed: Mark as completed → Completing... → Compl
   expect(screen.getByRole('button', { name: 'Completed Sentiero del Crati' })).not.toBeDisabled();
 });
 
-test.each([{ lengthM: null }, { estDurationMin: 6000 }])('starts with empty fields when it cannot suggest a duration (%j)', (trail) => {
-  const onComplete = vi.fn();
-  render(<TrailCard trail={{ ...TRAIL, ...trail }} onSave={vi.fn()} onComplete={onComplete} />);
+test('allows completing a trail by uploading a GPX file and rejects non-GPX files', async () => {
+  const onCompleteWithGpx = vi.fn().mockResolvedValue();
+  render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={vi.fn()} onCompleteWithGpx={onCompleteWithGpx} />);
 
-  openDurationDialog();
-  expect(screen.getByRole('spinbutton', { name: 'Hours' })).toHaveValue(null);
-  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue(null);
-  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
-  expect(screen.getByRole('alert')).toHaveTextContent('at least one minute');
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  openCompletionDialog();
+  const input = screen.getByLabelText('GPX file');
 
-  expect(onComplete).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { files: [new File(['bad'], 'notes.txt', { type: 'text/plain' })] } });
+  expect(screen.getByRole('alert')).toHaveTextContent('Choose a .gpx file.');
+  expect(screen.getByRole('button', { name: 'Complete with GPX' })).toBeDisabled();
+
+  const gpxFile = new File(['<gpx></gpx>'], 'hike.gpx', { type: 'application/gpx+xml' });
+  fireEvent.change(input, { target: { files: [gpxFile] } });
+  expect(screen.getByText('hike.gpx')).toBeInTheDocument();
+
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Complete with GPX' }));
+  });
+
+  expect(onCompleteWithGpx).toHaveBeenCalledWith('t1', gpxFile);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
-
-test('caps the hours and minutes independently and accepts 99 hours and 59 minutes', async () => {
-  const onComplete = vi.fn().mockResolvedValue();
-  render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
-  openDurationDialog();
-
-  const hours = screen.getByRole('spinbutton', { name: 'Hours' });
-  const minutes = screen.getByRole('spinbutton', { name: 'Minutes' });
-
-  fireEvent.change(hours, { target: { value: 100 } });
-  confirmDuration(0);
-  expect(hours).toBeInvalid();
-  expect(onComplete).not.toHaveBeenCalled();
-
-  fireEvent.change(hours, { target: { value: 1 } });
-  confirmDuration(90);
-  expect(minutes).toBeInvalid();
-  expect(onComplete).not.toHaveBeenCalled();
-
-  fireEvent.change(hours, { target: { value: 99 } });
-  await act(async () => confirmDuration(59));
-  expect(onComplete).toHaveBeenCalledWith('t1', 5999);
+  expect(screen.getByRole('button', { name: 'Completed Sentiero del Crati' })).toBeInTheDocument();
 });
 
 test('toggling off a completed hike removes it', async () => {
@@ -266,7 +244,7 @@ test('toggling off a completed hike removes it', async () => {
   expect(onToggleComplete).toHaveBeenCalledWith('t1', false);
   await act(async () => {});
 
-  openDurationDialog();
+  openCompletionDialog();
   expect(screen.getByRole('dialog', { name: 'Complete trail' })).toBeInTheDocument();
 });
 
@@ -274,14 +252,13 @@ test('shows an error when completing fails and lets the user retry', async () =>
   const onComplete = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce();
   render(<TrailCard trail={TRAIL} onSave={vi.fn()} onComplete={onComplete} />);
 
-  openDurationDialog();
-  confirmDuration();
+  openCompletionDialog();
+  fireEvent.click(screen.getByRole('button', { name: 'Complete with estimated time' }));
   await act(async () => {});
 
   expect(screen.getByRole('alert')).toHaveTextContent('Could not complete the trail. Try again.');
-  expect(screen.getByRole('spinbutton', { name: 'Minutes' })).toHaveValue(45);
 
-  fireEvent.click(screen.getByRole('button', { name: 'Complete trail' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Complete with estimated time' }));
   await act(async () => {});
 
   expect(onComplete).toHaveBeenCalledTimes(2);

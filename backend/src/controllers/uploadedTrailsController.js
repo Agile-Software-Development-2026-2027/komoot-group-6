@@ -27,8 +27,25 @@ function validJpeg(cover) {
     && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9;
 }
 
-function duplicateResponse(res, error) {
-  return res.status(409).json({ error: DUPLICATE_MESSAGE, existingTrailId: error.details });
+async function duplicateResponse(res, error, db) {
+  const existingTrailId = error.details;
+  let existingTrailName = null;
+  if (db && existingTrailId) {
+    try {
+      const { data } = await db.from('trails')
+        .select('name')
+        .eq('id', existingTrailId)
+        .maybeSingle();
+      existingTrailName = data?.name ?? null;
+    } catch {
+      // Keep the 409 response even if looking up the trail name fails.
+    }
+  }
+  return res.status(409).json({
+    error: DUPLICATE_MESSAGE,
+    existingTrailId,
+    ...(existingTrailName ? { existingTrailName } : {}),
+  });
 }
 
 function findOwnedUpload(db, id, ownerId) {
@@ -138,7 +155,7 @@ export async function createUploadedTrail(req, res) {
     if (error.code?.startsWith('23') || error.code === '42501' || isMissingColumn(error) || statementCanceled) {
       await discardCover(row.image_url);
     }
-    if (error.code === '23505' && error.message === DUPLICATE_MESSAGE) return duplicateResponse(res, error);
+    if (error.code === '23505' && error.message === DUPLICATE_MESSAGE) return duplicateResponse(res, error, db);
     if (error.code === '23514' && error.message?.includes('trails_image_url_https')) {
       return res.status(503).json({ error: 'Trail cover paths are waiting for the database migration.' });
     }
@@ -188,14 +205,15 @@ export async function changeTrailVisibility(req, res) {
   if (typeof isPublic !== 'boolean') {
     return res.status(400).json({ error: 'Choose public or private visibility.' });
   }
-  const { data, error } = await supabaseAsUser(req.token).from('trails')
+  const db = supabaseAsUser(req.token);
+  const { data, error } = await db.from('trails')
     .update({ is_public: isPublic })
     .eq('id', req.params.id)
     .eq('created_by', req.user.id)
     .eq('source', 'gpx')
     .select(UPLOAD_COLUMNS)
     .maybeSingle();
-  if (error?.code === '23505' && error.message === DUPLICATE_MESSAGE) return duplicateResponse(res, error);
+  if (error?.code === '23505' && error.message === DUPLICATE_MESSAGE) return duplicateResponse(res, error, db);
   if (error) throw error;
   if (!data) return res.status(404).json({ error: 'Trail not found' });
   return res.json(data);

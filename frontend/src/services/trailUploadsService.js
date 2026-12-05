@@ -41,3 +41,11 @@ export function updateTrailVisibility(authFetch, id, isPublic) {
     body: { isPublic },
   });
 }
+
+export function completeTrailFromGpx(authFetch, trailId, file, { overwrite = false } = {}) {
+  const body = new FormData();
+  body.append('file', file);
+  body.append('trailId', trailId);
+  body.append('overwrite', String(Boolean(overwrite)));
+  return authFetch('/profile/completed-trails/from-gpx', { method: 'POST', body });
+}

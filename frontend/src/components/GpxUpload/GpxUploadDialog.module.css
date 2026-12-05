@@ -136,13 +136,17 @@
 }
 
 .chooseFile [data-status='invalid'],
-.chooseFile [data-status='duplicate'],
 .chooseFile [data-status='failed'],
 .error {
   color: var(--color-error);
 }
 
+.chooseFile [data-status='duplicate'] {
+  color: var(--color-primary);
+}
+
 .chooseFile [data-status='saved'],
+.chooseFile [data-status='completed'],
 .success {
   color: var(--color-success);
 }
@@ -329,6 +333,72 @@
   display: inline-block;
   color: var(--color-primary);
   font-weight: 600;
+}
+
+.timingBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font-size: 0.875rem;
+}
+
+.timingBadge {
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.timingBadge[data-estimated='true'] {
+  color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.duplicateCard {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.duplicateTitle {
+  font-size: 1rem;
+  color: var(--color-text);
+}
+
+.timingCompare {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem 0.75rem;
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  font-size: 0.85rem;
+}
+
+.timingRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.timingRow span {
+  color: var(--color-muted);
+}
+
+.duplicateActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
 }
 
 @media (max-width: 600px) {
