@@ -373,3 +373,182 @@ describe('DELETE /api/profile/completed-trails/:trailId', () => {
     consoleError.mockRestore();
   });
 });
+
+describe('Automatic estimation and POST /api/profile/completed-trails/from-gpx', () => {
+  const TIMED_GPX = `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>
+    <trkpt lat="39.30" lon="16.20"><ele>200</ele><time>2026-06-01T08:00:00Z</time></trkpt>
+    <trkpt lat="39.31" lon="16.20"><ele>200</ele><time>2026-06-01T08:15:00Z</time></trkpt>
+  </trkseg></trk></gpx>`;
+
+  const UNTIMED_GPX = `<gpx version="1.1" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>
+    <trkpt lat="39.30" lon="16.20"><ele>200</ele></trkpt>
+    <trkpt lat="39.31" lon="16.20"><ele>200</ele></trkpt>
+  </trkseg></trk></gpx>`;
+
+  function setupFromGpxMocks({
+    trail = { id: TRAIL_ID, difficulty: 'E', length_m: 1112, is_public: true },
+    duplicateMatch = [{ id: TRAIL_ID }],
+    existingCompletion = null,
+    levelBefore = 0,
+    levelAfter = 0,
+  } = {}) {
+    const updateEq2 = vi.fn().mockResolvedValue({ error: null });
+    const updateEq1 = vi.fn(() => ({ eq: updateEq2 }));
+    const updateFn = vi.fn(() => ({ eq: updateEq1 }));
+    const insertFn = vi.fn().mockResolvedValue({ error: null });
+    const existingMaybeSingle = vi.fn().mockResolvedValue({ data: existingCompletion, error: null });
+    const trailMaybeSingle = vi.fn().mockResolvedValue({ data: trail, error: null });
+    const rpc = vi.fn().mockResolvedValue({ data: duplicateMatch, error: null });
+
+    profileSingle
+      .mockResolvedValueOnce({ data: { level: levelBefore }, error: null })
+      .mockResolvedValueOnce({ data: { level: levelAfter }, error: null });
+
+    supabaseAsUser.mockReturnValue({
+      rpc,
+      from: (table) => {
+        if (table === 'trails') return { select: () => ({ eq: () => ({ maybeSingle: trailMaybeSingle }) }) };
+        if (table === 'profiles') return { select: profileSelect };
+        if (table === 'levels') return { select: levelSelect };
+        if (table === 'completed_trails') {
+          return {
+            select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: existingMaybeSingle }) }) }),
+            insert: insertFn,
+            update: updateFn,
+          };
+        }
+        throw new Error(`Unexpected table: ${table}`);
+      },
+    });
+
+    return { insertFn, updateFn, rpc };
+  }
+
+  it('estimates duration server-side by user level when POST /completed-trails omits durationMin and route_geojson exists', async () => {
+    trailSingle.mockResolvedValue({
+      data: {
+        difficulty: 'E',
+        length_m: 1112,
+        route_geojson: {
+          type: 'LineString',
+          coordinates: [[16.20, 39.30, 200], [16.20, 39.31, 200]],
+        },
+      },
+      error: null,
+    });
+
+    const res = await complete({ trailId: TRAIL_ID });
+
+    expect(res.status).toBe(201);
+    expect(res.body.isEstimated).toBe(true);
+    expect(res.body.durationMin).toBeGreaterThan(0);
+    expect(res.body.durationSec).toBeGreaterThan(0);
+    expect(res.body.avgSpeedKmh).toBeGreaterThan(0);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+      user_id: 'abc-123',
+      trail_id: TRAIL_ID,
+      duration_is_estimated: true,
+      duration_min: res.body.durationMin,
+      duration_sec: res.body.durationSec,
+      avg_speed_kmh: res.body.avgSpeedKmh,
+      route_times_geojson: expect.objectContaining({ type: 'LineString' }),
+    }));
+  });
+
+  it('completes a trail from a timed GPX (201) and saves route_times_geojson', async () => {
+    const { insertFn } = setupFromGpxMocks({ levelBefore: 0, levelAfter: 1 });
+
+    const res = await request(app)
+      .post('/api/profile/completed-trails/from-gpx')
+      .set('Authorization', 'Bearer access-123')
+      .field('trailId', TRAIL_ID)
+      .attach('file', Buffer.from(TIMED_GPX), 'hike.gpx');
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({
+      trailId: TRAIL_ID,
+      overwritten: false,
+      levelUp: true,
+      durationMin: 15,
+      durationSec: 900,
+      isEstimated: false,
+      hasTime: true,
+    });
+    expect(insertFn).toHaveBeenCalledWith(expect.objectContaining({
+      user_id: 'abc-123',
+      trail_id: TRAIL_ID,
+      duration_min: 15,
+      duration_sec: 900,
+      duration_is_estimated: false,
+      route_times_geojson: { type: 'LineString', times: [0, 900] },
+    }));
+  });
+
+  it('falls back to estimated timing when the uploaded GPX has no <time> tags', async () => {
+    const { insertFn } = setupFromGpxMocks();
+
+    const res = await request(app)
+      .post('/api/profile/completed-trails/from-gpx')
+      .set('Authorization', 'Bearer access-123')
+      .field('trailId', TRAIL_ID)
+      .attach('file', Buffer.from(UNTIMED_GPX), 'untimed.gpx');
+
+    expect(res.status).toBe(201);
+    expect(res.body.isEstimated).toBe(true);
+    expect(res.body.hasTime).toBe(false);
+    expect(insertFn).toHaveBeenCalledWith(expect.objectContaining({
+      duration_is_estimated: true,
+    }));
+  });
+
+  it('rejects with 422 when the uploaded GPX does not match the target public trail', async () => {
+    setupFromGpxMocks({ duplicateMatch: [] });
+
+    const res = await request(app)
+      .post('/api/profile/completed-trails/from-gpx')
+      .set('Authorization', 'Bearer access-123')
+      .field('trailId', TRAIL_ID)
+      .attach('file', Buffer.from(TIMED_GPX), 'wrong.gpx');
+
+    expect(res.status).toBe(422);
+    expect(res.body.error).toMatch(/does not match/i);
+  });
+
+  it('returns 409 when already completed without overwrite, and updates only timing columns when overwrite is true', async () => {
+    setupFromGpxMocks({ existingCompletion: { trail_id: TRAIL_ID, points_earned: 50 } });
+    const conflict = await request(app)
+      .post('/api/profile/completed-trails/from-gpx')
+      .set('Authorization', 'Bearer access-123')
+      .field('trailId', TRAIL_ID)
+      .attach('file', Buffer.from(TIMED_GPX), 'hike.gpx');
+    expect(conflict.status).toBe(409);
+
+    const { insertFn, updateFn } = setupFromGpxMocks({
+      existingCompletion: { trail_id: TRAIL_ID, points_earned: 50 },
+    });
+    const updated = await request(app)
+      .post('/api/profile/completed-trails/from-gpx')
+      .set('Authorization', 'Bearer access-123')
+      .field('trailId', TRAIL_ID)
+      .field('overwrite', 'true')
+      .attach('file', Buffer.from(TIMED_GPX), 'hike.gpx');
+
+    expect(updated.status).toBe(200);
+    expect(updated.body).toMatchObject({
+      trailId: TRAIL_ID,
+      overwritten: true,
+      pointsEarned: 50,
+      levelUp: false,
+      durationMin: 15,
+      durationSec: 900,
+    });
+    expect(insertFn).not.toHaveBeenCalled();
+    expect(updateFn).toHaveBeenCalledWith(expect.objectContaining({
+      duration_min: 15,
+      duration_sec: 900,
+      duration_is_estimated: false,
+      completed_at: expect.any(String),
+    }));
+    expect(updateFn.mock.calls[0][0]).not.toHaveProperty('points_earned');
+  });
+});

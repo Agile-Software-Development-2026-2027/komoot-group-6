@@ -7,7 +7,7 @@ vi.mock('../src/config/supabase.js', () => ({
 }));
 
 import app from '../src/app.js';
-import { supabase } from '../src/config/supabase.js';
+import { supabase, supabaseAsUser } from '../src/config/supabase.js';
 import { MAX_GPX_SIZE_BYTES } from '../src/config/gpx.config.js';
 
 const VALID_GPX = `<?xml version="1.0" encoding="UTF-8"?>
@@ -20,6 +20,19 @@ const VALID_GPX = `<?xml version="1.0" encoding="UTF-8"?>
     </trkseg>
   </trk>
 </gpx>`;
+
+const TIMED_GPX = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="tests" xmlns="http://www.topografix.com/GPX/1/1">
+  <trk>
+    <name>Timed loop</name>
+    <trkseg>
+      <trkpt lat="39.3000" lon="16.2000"><ele>200</ele><time>2026-06-01T08:00:00Z</time></trkpt>
+      <trkpt lat="39.3100" lon="16.2000"><ele>200</ele><time>2026-06-01T08:15:00Z</time></trkpt>
+    </trkseg>
+  </trk>
+</gpx>`;
+
+const EXISTING_TRAIL_ID = 'f4ef6996-f2e9-4462-9d86-a56d15cbaff2';
 
 // Sends a file to the endpoint as a logged-in user
 function upload(content, filename = 'track.gpx', field = 'file') {
@@ -114,5 +127,93 @@ describe('POST /api/gpx/parse', () => {
     const res = await upload('a'.repeat(MAX_GPX_SIZE_BYTES + 1));
 
     expect(res.status).toBe(413);
+  });
+
+  it('returns real timing analysis when the GPX includes <time> and detects a non-completed duplicate', async () => {
+    const profileMaybeSingle = vi.fn().mockResolvedValue({ data: { level: 1 }, error: null });
+    const completedMaybeSingle = vi.fn().mockResolvedValue({ data: null, error: null });
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ id: EXISTING_TRAIL_ID, name: 'Anello del Lago', difficulty: 'E', length_m: 4200 }],
+      error: null,
+    });
+    supabaseAsUser.mockReturnValue({
+      from: (table) => ({
+        select: () => ({
+          eq: () => (table === 'profiles'
+            ? { maybeSingle: profileMaybeSingle }
+            : { eq: () => ({ maybeSingle: completedMaybeSingle }) }),
+        }),
+      }),
+      rpc,
+    });
+
+    const res = await upload(TIMED_GPX);
+
+    expect(res.status).toBe(200);
+    expect(res.body.analysis.timing).toMatchObject({
+      hasTime: true,
+      isEstimated: false,
+      durationSec: 900,
+      durationMin: 15,
+    });
+    expect(res.body.analysis.timing.avgSpeedKmh).toBeGreaterThan(4);
+    expect(res.body.analysis.duplicate).toEqual({
+      trailId: EXISTING_TRAIL_ID,
+      name: 'Anello del Lago',
+      difficulty: 'E',
+      lengthM: 4200,
+      alreadyCompleted: false,
+      previousCompletion: null,
+    });
+  });
+
+  it('returns previousCompletion when the duplicate trail was already completed by the user', async () => {
+    const profileMaybeSingle = vi.fn().mockResolvedValue({ data: { level: 0 }, error: null });
+    const completedMaybeSingle = vi.fn().mockResolvedValue({
+      data: {
+        completed_at: '2026-05-10T09:00:00Z',
+        duration_min: 22,
+        duration_sec: 1320,
+        avg_speed_kmh: 3.6,
+        duration_is_estimated: true,
+      },
+      error: null,
+    });
+    const rpc = vi.fn().mockResolvedValue({
+      data: [{ id: EXISTING_TRAIL_ID, name: 'Anello del Lago', difficulty: 'E', length_m: 4200 }],
+      error: null,
+    });
+    supabaseAsUser.mockReturnValue({
+      from: (table) => ({
+        select: () => ({
+          eq: () => (table === 'profiles'
+            ? { maybeSingle: profileMaybeSingle }
+            : { eq: () => ({ maybeSingle: completedMaybeSingle }) }),
+        }),
+      }),
+      rpc,
+    });
+
+    const res = await upload(VALID_GPX);
+
+    expect(res.status).toBe(200);
+    expect(res.body.analysis.timing).toMatchObject({
+      hasTime: false,
+      isEstimated: true,
+    });
+    expect(res.body.analysis.duplicate).toEqual({
+      trailId: EXISTING_TRAIL_ID,
+      name: 'Anello del Lago',
+      difficulty: 'E',
+      lengthM: 4200,
+      alreadyCompleted: true,
+      previousCompletion: {
+        completedAt: '2026-05-10T09:00:00Z',
+        durationMin: 22,
+        durationSec: 1320,
+        avgSpeedKmh: 3.6,
+        isEstimated: true,
+      },
+    });
   });
 });
