@@ -7,7 +7,12 @@ import {
   USERNAME_MAX_LENGTH,
   USERNAME_MIN_LENGTH,
 } from '../config/auth.config.js';
-import { birthDateError, birthDateLimits, validateRegisterForm } from './validateRegisterForm.js';
+import {
+  birthDateError,
+  birthDateLimits,
+  validateCompleteProfileForm,
+  validateRegisterForm,
+} from './validateRegisterForm.js';
 
 
 const VALID = {
@@ -107,5 +112,23 @@ describe('birthDateError', () => {
 
   it('gives the date picker the first and last day allowed', () => {
     expect(birthDateLimits()).toEqual({ min: '1906-11-05', max: '2012-11-05' });
+  });
+});
+
+
+describe('validateCompleteProfileForm', () => {
+  it('returns no errors for a valid username and birth date', () => {
+    expect(validateCompleteProfileForm({ username: ' mario_r ', birthDate: '2001-05-14' })).toEqual({});
+  });
+
+  it('uses the same rules as the sign-up form', () => {
+    expect(validateCompleteProfileForm({ username: '', birthDate: '' })).toEqual({
+      username: 'Username is required',
+      birthDate: 'Birth date is required',
+    });
+    expect(validateCompleteProfileForm({ username: 'mario.rossi', birthDate: '2015-01-01' })).toEqual({
+      username: `${USERNAME_MIN_LENGTH}-${USERNAME_MAX_LENGTH} characters: letters, numbers or underscore`,
+      birthDate: `You must be at least ${MIN_AGE} years old to sign up`,
+    });
   });
 });
