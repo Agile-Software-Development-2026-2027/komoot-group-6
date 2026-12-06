@@ -134,13 +134,17 @@ it('validates the GPX, photo and required fields before writing anything', async
   expect(upsert).not.toHaveBeenCalled();
 });
 
-it('reports an overlap and removes the staging photo', async () => {
+it('reports an overlap with the existing trail name and removes the staging photo', async () => {
+  findUpload
+    .mockResolvedValueOnce({ data: null, error: null })
+    .mockResolvedValueOnce({ data: { name: 'Existing Lake Loop' }, error: null });
   savedUpload.mockResolvedValue({ data: null, error: {
     code: '23505', message: 'A similar public trail already exists.', details: PUBLIC_ID,
   } });
   const res = await upload();
   expect(res.status).toBe(409);
   expect(res.body.existingTrailId).toBe(PUBLIC_ID);
+  expect(res.body.existingTrailName).toBe('Existing Lake Loop');
   expect(await readdir(coversDir)).toEqual([]);
 });
 

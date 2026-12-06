@@ -37,6 +37,11 @@ export const uploadGpx = gpxUpload(multer({
   limits: { fileSize: MAX_GPX_SIZE_BYTES, files: 1 },
 }).single('file'));
 
+export const uploadCompletionGpx = gpxUpload(multer({
+  storage,
+  limits: { fileSize: MAX_GPX_SIZE_BYTES, files: 1, fields: 2, fieldSize: 2 * 1024 },
+}).single('file'));
+
 export const uploadTrailGpx = gpxUpload(multer({
   storage,
   limits: { fileSize: MAX_GPX_SIZE_BYTES, files: 2, fields: 7, fieldSize: MAX_TRAIL_FIELD_BYTES },

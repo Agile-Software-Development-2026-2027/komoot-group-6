@@ -8,6 +8,7 @@ import {
   SEARCH_DELAY_MS,
 } from '../../config/trails.config.js';
 import { useAuth } from '../../context/useAuth.js';
+import { completeTrailFromGpx } from '../../services/trailUploadsService.js';
 import {
   completeTrail,
   getCompletedTrails,
@@ -135,6 +136,14 @@ export default function NearbyPanel({ isOpen = true, onClose, onSelectTrail }) {
       next.delete(trailId);
       return next;
     });
+  }
+
+  async function handleCompleteWithGpx(trailId, file) {
+    const result = await completeTrailFromGpx(authFetch, trailId, file, { overwrite: false });
+    setCompletedTrailIds((prev) => new Set(prev).add(trailId));
+    if (result?.pointsEarned != null) {
+      setCompletion({ ...result, trailId, id: ++completionId.current });
+    }
   }
 
   async function handleToggleComplete(trailId, targetDone, durationMin) {
@@ -326,6 +335,7 @@ export default function NearbyPanel({ isOpen = true, onClose, onSelectTrail }) {
                     isSaved={Boolean(user && savedTrailIds.has(trail.id))}
                     isCompleted={Boolean(user && completedTrailIds.has(trail.id))}
                     onToggleComplete={handleToggleComplete}
+                    onCompleteWithGpx={handleCompleteWithGpx}
                     onSave={handleSave}
                     onUnsave={handleUnsave}
                     onSelect={showOnMap}
