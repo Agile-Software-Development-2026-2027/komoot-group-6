@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import HikeReplay from '../components/HikeReplay/HikeReplay.jsx';
+import { useHikeReplay } from '../components/HikeReplay/useHikeReplay.js';
 import TrailComments from '../components/TrailPage/TrailComments.jsx';
 import TrailDifficulty from '../components/TrailPage/TrailDifficulty.jsx';
 import TrailHeader from '../components/TrailPage/TrailHeader.jsx';
@@ -43,7 +45,12 @@ function TrailContent({ id, onRetry }) {
   const { isAuthenticated, user, authFetch } = useAuth();
   const [state, setState] = useState({ status: 'loading' });
   const [editingWaypoints, setEditingWaypoints] = useState(false);
+  const [replaying, setReplaying] = useState(false);
+  // Whose hike to replay: ?hiker=<username> (from a public profile), otherwise the logged-in user
+  const [searchParams] = useSearchParams();
+  const hiker = searchParams.get('hiker') || user?.username;
   const loadedFeature = state.feature;
+  const replayTimeline = useHikeReplay(isAuthenticated ? authFetch : null, hiker, loadedFeature);
   const coverUrl = useTrailCover(loadedFeature?.properties, isAuthenticated ? authFetch : undefined);
   const feature = useMemo(() => {
     if (!loadedFeature || !coverUrl || coverUrl === loadedFeature.properties.imageUrl) return loadedFeature;
@@ -147,6 +154,15 @@ function TrailContent({ id, onRetry }) {
       >
         <div className={styles.routeHeader}>
           <h2 id="trail-route">Route</h2>
+          {replayTimeline && !editingWaypoints && (
+            <button
+              type="button"
+              className={styles.routeOutlineBtn}
+              onClick={() => setReplaying((current) => !current)}
+            >
+              {replaying ? 'Stop replay' : 'Replay hike'}
+            </button>
+          )}
           {canEditWaypoints && (
             <button
               type="button"
@@ -178,7 +194,11 @@ function TrailContent({ id, onRetry }) {
             }}
           />
         ) : (
-          <TrailMap trail={feature} />
+          <TrailMap trail={feature}>
+            {replaying && replayTimeline && (
+              <HikeReplay timeline={replayTimeline} hiker={hiker} onEnd={() => setReplaying(false)} />
+            )}
+          </TrailMap>
         )}
       </section>
 

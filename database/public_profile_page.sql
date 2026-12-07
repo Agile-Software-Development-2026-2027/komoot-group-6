@@ -7,14 +7,18 @@
 -- Only public trails are included. A private profile always gets an empty list.
 begin;
 
-create or replace function public.get_public_profile_completed(p_profile_id uuid)
-returns table (trail_id uuid, completed_at timestamptz)
+-- duration_sec is used by the hike replay (GET /api/profile/users/:username/completed-trails/:trailId/replay).
+-- The return type changed, so the old function has to be dropped first.
+drop function if exists public.get_public_profile_completed(uuid);
+
+create function public.get_public_profile_completed(p_profile_id uuid)
+returns table (trail_id uuid, completed_at timestamptz, duration_sec integer)
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select c.trail_id, c.completed_at
+  select c.trail_id, c.completed_at, c.duration_sec
   from public.completed_trails as c
   inner join public.profiles as p on p.id = c.user_id
   inner join public.trails as t on t.id = c.trail_id

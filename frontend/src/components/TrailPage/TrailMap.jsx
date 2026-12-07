@@ -42,7 +42,8 @@ function RouteCasing({ data }) {
 
 // Map of one trail: the whole route highlighted with a white border, already zoomed
 // so that the route fits. "trail" = the GeoJSON Feature returned by GET /api/trails/:id.
-export default function TrailMap({ trail }) {
+// "children" are extra overlays drawn on the map (e.g. the hike replay).
+export default function TrailMap({ trail, children }) {
   const bounds = routeBounds(trail.geometry);
   const isRoute = trail.geometry?.type === 'LineString' || trail.geometry?.type === 'MultiLineString';
 
@@ -74,6 +75,7 @@ export default function TrailMap({ trail }) {
         {isRoute && <RouteCasing data={trail} />}
         {isRoute && <TrackLayer data={trail} id="trail-route" />}
         <WaypointsLayer waypoints={trail.properties?.waypoints} />
+        {children}
       </Map>
     </div>
   );
