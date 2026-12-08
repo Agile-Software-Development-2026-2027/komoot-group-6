@@ -14,8 +14,7 @@ import FriendRequestsButton from '../components/Notifications/FriendRequestsButt
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon } from '../components/NearbyPanel/icons.jsx';
-import { Filter } from 'lucide-react';
+import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon, FilterIcon } from '../components/NearbyPanel/icons.jsx';
 // Files user to filter the trails in the map view according to the selected activities and difficulties.
 import {filterMapTrails} from '../utils/filterMapTrails.js';
 import TrailFilters from '../components/MapView/TrailFilters.jsx';
@@ -210,7 +209,7 @@ const filteredTrails = useMemo(
           <MapToolbar>
             <ToolbarButton
               label="Filter trails"
-              icon={<Filter size={22} />}
+              icon={<FilterIcon />}
               isActive={openPanel === 'filters'}
               badge={selectedActivities.length + selectedDifficulties.length || undefined}
               onClick={() => togglePanel('filters')}
