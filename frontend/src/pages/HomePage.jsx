@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMap } from 'react-map-gl/maplibre';
+import MapLegend from '../components/MapView/MapLegend.jsx';
 import MapView from '../components/MapView/MapView.jsx';
 import MapToolbar, { ToolbarButton } from '../components/MapView/MapToolbar.jsx';
 import TrackLayer from '../components/MapView/TrackLayer.jsx';
@@ -176,6 +177,8 @@ export default function HomePage() {
         <MapView>
           <TrailsInView onLoad={setTrails} revision={trailRevision} authFetch={authFetch} />
           <TrailStartsLayer data={trails} />
+          {/* What the colors and icons of the start points mean */}
+          <MapLegend />
           {trails && <TrailClick onSelect={handleSelect} />}
           <TrackLayer data={route} />
           <WaypointsLayer
