@@ -28,6 +28,14 @@ export function getPublicProfile(authFetch, username) {
   return authFetch(`/profile/users/${encodeURIComponent(username)}`);
 }
 
+// Replay of a trail completed by "username": { times, durationSec, isEstimated }. "times" are the cumulative
+// seconds of each point of the trail route (GET /trails/:id). Throws ApiError: 404 = not completed, 403 = private.
+export function getHikeReplay(authFetch, username, trailId) {
+  return authFetch(
+    `/profile/users/${encodeURIComponent(username)}/completed-trails/${encodeURIComponent(trailId)}/replay`,
+  );
+}
+
 // Global leaderboard: the public profiles with the most points, first place first.
 // Each entry: { rank, username, displayName, level, totalPoints, completedTrails, isMine }.
 export async function getLeaderboard(authFetch, limit = LEADERBOARD_SIZE) {

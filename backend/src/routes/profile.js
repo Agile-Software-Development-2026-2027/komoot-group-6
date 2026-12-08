@@ -14,6 +14,7 @@ import {
   getPublicProfile,
 } from '../controllers/profileController.js';
 import { readGpx } from '../controllers/gpxController.js';
+import { getHikeReplay } from '../controllers/hikeReplayController.js';
 import { requireAuth } from '../middlewares/requireAuth.js';
 import { uploadCompletionGpx } from '../middlewares/uploadGpx.js';
 import { validateCompleteTrail, validateCompleteTrailFromGpx } from '../middlewares/validateCompleteTrail.js';
@@ -43,6 +44,7 @@ router.get('/visibility', requireAuth, getVisibility);
 router.put('/visibility', requireAuth, validateVisibility, setVisibility);
 router.get('/points', requireAuth, getProfilePoints);
 router.get('/search', requireAuth, searchPublicProfiles);
+router.get('/users/:username/completed-trails/:trailId/replay', requireAuth, getHikeReplay);
 router.get('/users/:username', requireAuth, getPublicProfile);
 
 export default router;

@@ -1,0 +1,98 @@
+.marker {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+}
+
+/* Riquadro con le info live, in alto a sinistra sopra la mappa */
+.info {
+  position: absolute;
+  top: 36px;
+  left: 36px;
+  z-index: 1;
+  padding: 0.6rem 0.8rem;
+  border-radius: 10px;
+  background: var(--color-surface);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.15);
+  font-size: 0.85rem;
+}
+
+.hiker {
+  font-weight: 650;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  margin: 0.3rem 0 0;
+}
+
+.stats dt {
+  color: var(--color-muted);
+  font-size: 0.75rem;
+}
+
+.stats dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Selettore della scala di colore (velocità / pendenza) */
+.modes {
+  display: flex;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+}
+
+.mode {
+  padding: 0.15rem 0.6rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.mode[aria-pressed='true'] {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-weight: 650;
+}
+
+.legend {
+  margin-top: 0.4rem;
+}
+
+.legendBar {
+  display: block;
+  height: 6px;
+  border-radius: 3px;
+}
+
+.legendLabels {
+  display: flex;
+  justify-content: space-between;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}
+
+.mode:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.note {
+  max-width: 16rem;
+  margin: 0.4rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.7rem;
+}

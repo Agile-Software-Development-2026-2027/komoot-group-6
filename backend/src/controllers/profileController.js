@@ -104,7 +104,7 @@ async function readLevelName(req, levelNumber) {
   return data?.name ?? null;
 }
 
-async function readTrailRouteGeometry(db, trailId, routeGeojson) {
+export async function readTrailRouteGeometry(db, trailId, routeGeojson) {
   if (routeGeojson) return routeGeojson;
   if (typeof db.rpc !== 'function') return null;
   const result = await db.rpc('get_trail', { trail_id: trailId });
@@ -399,15 +399,13 @@ export async function searchPublicProfiles(req, res) {
   return res.set('Cache-Control', 'no-store').json({ profiles, nextCursor });
 }
 
-// Returns the public page of a profile, found by username: level, points and completed trails.
-// A private profile answers 403 (only its owner can open it), an unknown username 404.
-export async function getPublicProfile(req, res) {
-  const { username } = req.params;
-  if (!username.trim() || username.includes('\0')) {
-    return res.status(400).json({ error: 'Invalid username.' });
-  }
+export function isValidUsername(username) {
+  return Boolean(username.trim()) && !username.includes('\0');
+}
 
-  const db = supabaseAsUser(req.token);
+// Reads a profile by username and checks that the caller can see it:
+// { profile, isMine } or { status, error } (404 unknown username, 403 private profile of someone else).
+export async function findVisibleProfile(db, username, userId) {
   const { data: profile, error } = await db
     .from('profiles')
     .select('id, username, display_name, bio, level, created_at, is_public')
@@ -415,9 +413,24 @@ export async function getPublicProfile(req, res) {
     .maybeSingle();
   if (error) throw error;
 
-  if (!profile) return res.status(404).json({ error: 'Profile not found' });
-  const isMine = profile.id === req.user.id;
-  if (!profile.is_public && !isMine) return res.status(403).json({ error: 'Profile is private' });
+  if (!profile) return { status: 404, error: 'Profile not found' };
+  const isMine = profile.id === userId;
+  if (!profile.is_public && !isMine) return { status: 403, error: 'Profile is private' };
+  return { profile, isMine };
+}
+
+// Returns the public page of a profile, found by username: level, points and completed trails.
+// A private profile answers 403 (only its owner can open it), an unknown username 404.
+export async function getPublicProfile(req, res) {
+  const { username } = req.params;
+  if (!isValidUsername(username)) {
+    return res.status(400).json({ error: 'Invalid username.' });
+  }
+
+  const db = supabaseAsUser(req.token);
+  const found = await findVisibleProfile(db, username, req.user.id);
+  if (found.status) return res.status(found.status).json({ error: found.error });
+  const { profile, isMine } = found;
 
   const [points, completed, levels] = await Promise.all([
     db.rpc('get_public_profile_points', { p_profile_ids: [profile.id] }),
