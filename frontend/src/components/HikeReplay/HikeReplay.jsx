@@ -64,7 +64,8 @@ export default function HikeReplay({ timeline, hiker, onEnd }) {
       <Marker longitude={point.lng} latitude={point.lat} anchor="center">
         <span className={styles.marker} aria-hidden="true" />
       </Marker>
-      <div className={styles.info} role="status" aria-label={`Replay of ${hiker}'s hike`}>
+      {/* Not a live region: it changes at every frame. The start and the end are announced by the page */}
+      <section className={styles.info} aria-label={`Replay of ${hiker}'s hike`}>
         <span className={styles.hiker}>@{hiker}</span>
         <dl className={styles.stats}>
           <div>
@@ -103,7 +104,7 @@ export default function HikeReplay({ timeline, hiker, onEnd }) {
         {!timeline.hasElevation && (
           <p className={styles.note}>No elevation data for this trail: slope and pace changes are not available.</p>
         )}
-      </div>
+      </section>
     </>
   );
 }

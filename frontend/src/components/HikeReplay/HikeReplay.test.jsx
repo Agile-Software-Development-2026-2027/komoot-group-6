@@ -55,8 +55,10 @@ function frameAt(ms) {
 
 it('muove il marker, segue con la camera e aggiorna le info live', () => {
   const onEnd = vi.fn();
-  render(<HikeReplay timeline={timeline} hiker="alba_trek" onEnd={onEnd} />);
-  expect(screen.getByRole('status', { name: "Replay of alba_trek's hike" }).textContent).toContain('@alba_trek');
+  const { container } = render(<HikeReplay timeline={timeline} hiker="alba_trek" onEnd={onEnd} />);
+  expect(screen.getByRole('region', { name: "Replay of alba_trek's hike" }).textContent).toContain('@alba_trek');
+  // Si aggiorna a ogni frame: non deve essere una live region (lo screen reader leggerebbe di continuo)
+  expect(container.querySelector('[role="status"], [aria-live]')).toBeNull();
 
   frameAt(0);
   // metà dell'animazione = 900 s di escursione

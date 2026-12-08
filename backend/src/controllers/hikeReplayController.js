@@ -15,7 +15,7 @@ async function readCompletion(db, profile, isMine, trailId) {
   if (isMine) {
     const { data, error } = await db
       .from('completed_trails')
-      .select('trail_id, duration_sec')
+      .select('trail_id, duration_sec, duration_is_estimated')
       .eq('user_id', profile.id)
       .eq('trail_id', trailId)
       .maybeSingle();
@@ -30,7 +30,8 @@ async function readCompletion(db, profile, isMine, trailId) {
 // GET /api/profile/users/:username/completed-trails/:trailId/replay
 // Point-by-point times of a completed hike, aligned with the trail route (GET /api/trails/:id).
 // The pace shape comes from the slope (estimateHikeTime, at the hiker's level); if the completion
-// has a recorded duration, the times are scaled so the total matches it.
+// has a duration, the times are scaled so the total matches it. That duration can itself be an
+// estimate (completion without GPX: duration_is_estimated), so isEstimated reads that flag too.
 export async function getHikeReplay(req, res) {
   const { username, trailId } = req.params;
   if (!isValidUsername(username)) return res.status(400).json({ error: 'Invalid username.' });
@@ -64,5 +65,6 @@ export async function getHikeReplay(req, res) {
     ? scaleTimes(estimated.timesGeojson.times, recordedSec / estimated.durationSec)
     : estimated.timesGeojson.times;
 
-  return res.json({ times, durationSec, isEstimated: !hasRecorded });
+  const isEstimated = !hasRecorded || Boolean(completion.duration_is_estimated);
+  return res.json({ times, durationSec, isEstimated });
 }

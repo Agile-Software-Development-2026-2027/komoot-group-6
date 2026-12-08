@@ -75,7 +75,9 @@ it('risponde 404 se il trail non è stato completato', async () => {
 });
 
 it('riscala i tempi stimati sulla durata registrata di un profilo pubblico', async () => {
-  mockDb({ completed: [{ trail_id: TRAIL_ID, completed_at: '2026-03-01T10:00:00Z', duration_sec: 3600 }] });
+  mockDb({
+    completed: [{ trail_id: TRAIL_ID, completed_at: '2026-03-01T10:00:00Z', duration_sec: 3600, duration_is_estimated: false }],
+  });
 
   const res = await openReplay();
 
@@ -97,8 +99,23 @@ it('usa la stima completa per il proprio completamento senza durata', async () =
   expect(res.status).toBe(200);
   expect(res.body.isEstimated).toBe(true);
   expect(res.body.durationSec).toBeGreaterThan(0);
-  const calls = dataFetch.mock.calls.map(([input]) => new URL(input).pathname);
-  expect(calls).not.toContain('/rest/v1/rpc/get_public_profile_completed');
+  const urls = dataFetch.mock.calls.map(([input]) => new URL(input));
+  expect(urls.map((url) => url.pathname)).not.toContain('/rest/v1/rpc/get_public_profile_completed');
+  const own = urls.find((url) => url.pathname === '/rest/v1/completed_trails');
+  expect(own.searchParams.get('select')).toBe('trail_id,duration_sec,duration_is_estimated');
+});
+
+it('segnala come stimata una durata salvata senza GPX (duration_is_estimated)', async () => {
+  mockDb({
+    completed: [{ trail_id: TRAIL_ID, completed_at: '2026-03-01T10:00:00Z', duration_sec: 3600, duration_is_estimated: true }],
+  });
+
+  const res = await openReplay();
+
+  expect(res.status).toBe(200);
+  expect(res.body.durationSec).toBe(3600);
+  expect(res.body.times[2]).toBe(3600);
+  expect(res.body.isEstimated).toBe(true);
 });
 
 it('scaleTimes gestisce anche i MultiLineString', () => {

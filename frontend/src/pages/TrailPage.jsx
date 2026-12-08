@@ -46,6 +46,8 @@ function TrailContent({ id, onRetry }) {
   const [state, setState] = useState({ status: 'loading' });
   const [editingWaypoints, setEditingWaypoints] = useState(false);
   const [replaying, setReplaying] = useState(false);
+  // Read by screen readers only when the replay starts and ends (the live panel is not a live region)
+  const [replayMessage, setReplayMessage] = useState('');
   // Whose hike to replay: ?hiker=<username> (from a public profile), otherwise the logged-in user
   const [searchParams] = useSearchParams();
   const hiker = searchParams.get('hiker') || user?.username;
@@ -158,7 +160,10 @@ function TrailContent({ id, onRetry }) {
             <button
               type="button"
               className={styles.routeOutlineBtn}
-              onClick={() => setReplaying((current) => !current)}
+              onClick={() => {
+                setReplayMessage(replaying ? 'Replay stopped.' : `Replay of @${hiker}'s hike started.`);
+                setReplaying(!replaying);
+              }}
             >
               {replaying ? 'Stop replay' : 'Replay hike'}
             </button>
@@ -173,6 +178,7 @@ function TrailContent({ id, onRetry }) {
             </button>
           )}
         </div>
+        <p className="visually-hidden" aria-live="polite">{replayMessage}</p>
         {editingWaypoints && canEditWaypoints ? (
           <TrailWaypointsPanel
             feature={feature}
@@ -196,7 +202,14 @@ function TrailContent({ id, onRetry }) {
         ) : (
           <TrailMap trail={feature}>
             {replaying && replayTimeline && (
-              <HikeReplay timeline={replayTimeline} hiker={hiker} onEnd={() => setReplaying(false)} />
+              <HikeReplay
+                timeline={replayTimeline}
+                hiker={hiker}
+                onEnd={() => {
+                  setReplaying(false);
+                  setReplayMessage('Replay finished.');
+                }}
+              />
             )}
           </TrailMap>
         )}
