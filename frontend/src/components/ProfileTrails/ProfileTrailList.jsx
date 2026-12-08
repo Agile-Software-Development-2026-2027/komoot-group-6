@@ -17,7 +17,9 @@ function CompassIcon() {
 // List of profile trails, read-only. Each row is a link to the trail page,
 // with a fixed grid: name and difficulty, then length, ascent and date aligned.
 // emptyText is shown, with an invitation to explore trails, when the list is empty.
-export default function ProfileTrailList({ trails, emptyText }) {
+// hiker (optional): username whose hike the trail page replays (?hiker=...), used on public profiles.
+export default function ProfileTrailList({ trails, emptyText, hiker }) {
+  const hikerQuery = hiker ? `?hiker=${encodeURIComponent(hiker)}` : '';
   if (trails.length === 0) {
     return (
       <div className="trail-empty">
@@ -37,7 +39,7 @@ export default function ProfileTrailList({ trails, emptyText }) {
         </li>
       ) : (
         <li key={trail.id}>
-          <Link to={`/trails/${encodeURIComponent(trail.id)}`} className="trail-row">
+          <Link to={`/trails/${encodeURIComponent(trail.id)}${hikerQuery}`} className="trail-row">
             <span className="trail-row-title">
               <span className="trail-row-name">{trail.name}</span>
               {trail.difficulty && (

@@ -131,7 +131,7 @@ export default function PublicProfilePage() {
 
             <section aria-labelledby="public-profile-trails">
               <h2 id="public-profile-trails" className="profile-section-title">Trails</h2>
-              <ProfileTrailList trails={completed} emptyText={`${name} hasn't completed any trails yet.`} />
+              <ProfileTrailList trails={completed} hiker={profile.username} emptyText={`${name} hasn't completed any trails yet.`} />
             </section>
           </>
         )}
