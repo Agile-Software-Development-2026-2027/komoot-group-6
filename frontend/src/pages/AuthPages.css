@@ -298,3 +298,51 @@
 .forgot-password-link:hover {
   text-decoration: underline;
 }
+
+
+/* "or" between the normal login and the Google login */
+.auth-divider {
+  font-size: 0.85rem;
+  text-align: center;
+  color: var(--color-muted);
+}
+
+/* Google login button: white, to stand apart from the green "Log in" button */
+.google-button {
+  padding: 10px;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.google-button:hover {
+  background: var(--color-input);
+  border-color: var(--color-primary);
+}
+
+/* A button that looks like the links of .auth-switch (e.g. "Log out" on Complete your profile).
+   ".auth-card .auth-switch .link-button" is longer than ".auth-card button" on purpose:
+   it wins over the style of the big green buttons. */
+.auth-card .auth-switch .link-button {
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-primary);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.auth-card .auth-switch .link-button:hover:not(:disabled) {
+  text-decoration: underline;
+  background: none;
+  transform: none;
+  box-shadow: none;
+}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState,useMemo } from 'react';
 import { useMap } from 'react-map-gl/maplibre';
+import MapLegend from '../components/MapView/MapLegend.jsx';
 import MapView from '../components/MapView/MapView.jsx';
 import MapToolbar, { ToolbarButton } from '../components/MapView/MapToolbar.jsx';
 import TrackLayer from '../components/MapView/TrackLayer.jsx';
@@ -191,7 +192,10 @@ const filteredTrails = useMemo(
       <section className="home-map" aria-label="Map">
         <MapView>
           <TrailsInView onLoad={setTrails} revision={trailRevision} authFetch={authFetch} />
+
           <TrailStartsLayer data={filteredTrails} />
+          <MapLegend />
+
           {trails && <TrailClick onSelect={handleSelect} />}
           <TrackLayer data={route} />
           <WaypointsLayer

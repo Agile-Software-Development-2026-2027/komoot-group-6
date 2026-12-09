@@ -1,6 +1,9 @@
 import { supabaseAsUser } from '../config/supabase.js';
+import { isMissingColumn } from '../services/trailsService.js';
 import { calculateHikeScore } from '../utils/calculateHikeScore.js';
 import { describeLevel } from '../utils/describeLevel.js';
+import { estimateHikeTime } from '../utils/estimateHikeTime.js';
+import { extractGpxTiming } from '../utils/gpxTiming.js';
 
 const PROFILE_SEARCH_PAGE_SIZE = 20;
 
@@ -101,44 +104,76 @@ async function readLevelName(req, levelNumber) {
   return data?.name ?? null;
 }
 
+export async function readTrailRouteGeometry(db, trailId, routeGeojson) {
+  if (routeGeojson) return routeGeojson;
+  if (typeof db.rpc !== 'function') return null;
+  const result = await db.rpc('get_trail', { trail_id: trailId });
+  if (!result || result.error) return null;
+  const [row] = result.data ?? [];
+  return row?.route ?? null;
+}
+
+function isMissingDuplicateRpc(error) {
+  return error?.code === '42883' || error?.code === 'PGRST202';
+}
+
 // Marks a trail as completed in the logged-in user's profile (completed_trails table, see database/completed_trails.sql).
 // requireAuth has already put the user in req.user and the token in req.token.
 export async function completeTrail(req, res) {
   const { trailId, durationMin } = req.body;
+  const db = supabaseAsUser(req.token);
 
-  // Fetch trail info to get difficulty and distance for points calculation
-  const { data: trail, error: trailError } = await supabaseAsUser(req.token)
+  // Fetch trail info to get difficulty, distance and route for points & duration estimation
+  const { data: trail, error: trailError } = await db
     .from('trails')
-    .select('difficulty, length_m')
+    .select('difficulty, length_m, route_geojson')
     .eq('id', trailId)
     .single();
-//  console.log("Trail info(Difficulty-distance)::", trail.difficulty, trail.length_m)
 
- if (trailError)
-  {
+  if (trailError) {
     if (trailError.code === 'PGRST116') {
       return res.status(404).json({
         error: 'Trail not found'
       });
     }
-  throw trailError;
+    throw trailError;
   }
   if (!trail) {
     return res.status(404).json({
       error: 'Trail not found'
     });
   }
-  
-  // Level before the insert: the points depend on it, and it tells the frontend if the user goes up a level
+
+  // Level before the insert: the points and estimated speed depend on it
   const levelBefore = await readLevel(req);
   // Older catalogue trails can omit the CAI grade. Score those as T.
   const difficulty = trail.difficulty ?? 'T';
   const pointsEarned = calculateHikeScore(difficulty, trail.length_m, levelBefore);
-  console.log("Points earned::", pointsEarned)
-  const completion = { user_id: req.user.id, trail_id: trailId, points_earned: pointsEarned };
-  if (durationMin != null) completion.duration_min = durationMin;
 
-  const { error } = await supabaseAsUser(req.token)
+  const completion = { user_id: req.user.id, trail_id: trailId, points_earned: pointsEarned };
+  let timingSummary = null;
+
+  if (durationMin != null) {
+    completion.duration_min = durationMin;
+  } else {
+    const geometry = await readTrailRouteGeometry(db, trailId, trail.route_geojson);
+    const estimated = geometry ? estimateHikeTime(geometry, levelBefore) : null;
+    if (estimated) {
+      completion.duration_min = estimated.durationMin;
+      completion.duration_sec = estimated.durationSec;
+      completion.avg_speed_kmh = estimated.avgSpeedKmh;
+      completion.duration_is_estimated = true;
+      completion.route_times_geojson = estimated.timesGeojson;
+      timingSummary = {
+        durationMin: estimated.durationMin,
+        durationSec: estimated.durationSec,
+        avgSpeedKmh: estimated.avgSpeedKmh,
+        isEstimated: true,
+      };
+    }
+  }
+
+  const { error } = await db
     .from('completed_trails')
     .insert(completion);
 
@@ -153,16 +188,153 @@ export async function completeTrail(req, res) {
   const level = await readLevel(req);
   // retrieve level name from database
   const levelName = await readLevelName(req, level);
-  return res.status(201).json({ trailId, pointsEarned, level, levelName, levelUp: level > levelBefore });
+  return res.status(201).json({
+    trailId,
+    pointsEarned,
+    level,
+    levelName,
+    levelUp: level > levelBefore,
+    ...(timingSummary ?? {}),
+  });
+}
+
+// Marks a trail as completed using an uploaded GPX file (extracting real <time> or estimating by level).
+// Supports overwriting timing columns on an already-completed trail without re-awarding points.
+export async function completeTrailFromGpx(req, res) {
+  const db = supabaseAsUser(req.token);
+  const trailId = req.body.trailId.trim().toLowerCase();
+  const overwrite = req.body.overwrite === 'true' || req.body.overwrite === true;
+
+  const { data: trail, error: trailError } = await db
+    .from('trails')
+    .select('id, difficulty, length_m, is_public')
+    .eq('id', trailId)
+    .maybeSingle();
+
+  if (trailError) {
+    if (trailError.code === '22P02') return res.status(400).json({ error: 'Invalid trail id' });
+    throw trailError;
+  }
+  if (!trail) {
+    return res.status(404).json({ error: 'Trail not found' });
+  }
+
+  // Verify server-side that the GPX actually matches the target public trail (anti-tampering for timeboard).
+  if (trail.is_public !== false && typeof db.rpc === 'function') {
+    const overlap = await db.rpc('find_duplicate_public_trail', {
+      p_route_geojson: req.gpxTrail.geometry,
+    });
+    if (overlap?.error && !isMissingDuplicateRpc(overlap.error)) {
+      throw overlap.error;
+    }
+    if (overlap && !overlap.error) {
+      const [match] = overlap.data ?? [];
+      if (!match || match.id !== trailId) {
+        return res.status(422).json({ error: 'The uploaded GPX does not match this trail.' });
+      }
+    }
+  }
+
+  const levelBefore = await readLevel(req);
+  const timing = extractGpxTiming(req.gpx, levelBefore);
+  if (!timing) {
+    return res.status(422).json({ error: 'Could not determine hike timing from this GPX.' });
+  }
+
+  const timingRow = {
+    duration_min: timing.durationMin,
+    duration_sec: timing.durationSec,
+    avg_speed_kmh: timing.avgSpeedKmh,
+    duration_is_estimated: timing.isEstimated,
+    route_times_geojson: timing.timesGeojson,
+  };
+
+  const { data: existing, error: existingError } = await db
+    .from('completed_trails')
+    .select('trail_id, points_earned')
+    .eq('user_id', req.user.id)
+    .eq('trail_id', trailId)
+    .maybeSingle();
+  if (existingError) throw existingError;
+
+  if (existing) {
+    if (!overwrite) {
+      return res.status(409).json({ error: 'Trail already completed' });
+    }
+    const { error: updateError } = await db
+      .from('completed_trails')
+      .update({ ...timingRow, completed_at: new Date().toISOString() })
+      .eq('user_id', req.user.id)
+      .eq('trail_id', trailId);
+    if (updateError) throw updateError;
+
+    const levelName = await readLevelName(req, levelBefore);
+    return res.status(200).json({
+      trailId,
+      overwritten: true,
+      pointsEarned: existing.points_earned ?? 0,
+      level: levelBefore,
+      levelName,
+      levelUp: false,
+      durationMin: timing.durationMin,
+      durationSec: timing.durationSec,
+      avgSpeedKmh: timing.avgSpeedKmh,
+      isEstimated: timing.isEstimated,
+      hasTime: timing.hasTime,
+    });
+  }
+
+  const difficulty = trail.difficulty ?? 'T';
+  const pointsEarned = calculateHikeScore(difficulty, trail.length_m, levelBefore);
+  const { error: insertError } = await db
+    .from('completed_trails')
+    .insert({
+      user_id: req.user.id,
+      trail_id: trailId,
+      points_earned: pointsEarned,
+      ...timingRow,
+    });
+
+  if (insertError) {
+    const known = COMPLETE_ERRORS[insertError.code];
+    if (known) return res.status(known.status).json({ error: known.error });
+    throw insertError;
+  }
+
+  const level = await readLevel(req);
+  const levelName = await readLevelName(req, level);
+  return res.status(201).json({
+    trailId,
+    overwritten: false,
+    pointsEarned,
+    level,
+    levelName,
+    levelUp: level > levelBefore,
+    durationMin: timing.durationMin,
+    durationSec: timing.durationSec,
+    avgSpeedKmh: timing.avgSpeedKmh,
+    isEstimated: timing.isEstimated,
+    hasTime: timing.hasTime,
+  });
 }
 
 
 // Returns the list of trails completed by the logged-in user.
 export async function getCompletedTrails(req, res) {
-  const { data, error } = await supabaseAsUser(req.token)
+  const db = supabaseAsUser(req.token);
+  let { data, error } = await db
     .from('completed_trails')
-    .select('trail_id, completed_at, duration_min')
+    .select('trail_id, completed_at, duration_min, duration_sec, avg_speed_kmh, duration_is_estimated')
     .order('completed_at', { ascending: false });
+
+  if (isMissingColumn(error)) {
+    const legacy = await db
+      .from('completed_trails')
+      .select('trail_id, completed_at, duration_min')
+      .order('completed_at', { ascending: false });
+    data = legacy.data;
+    error = legacy.error;
+  }
 
   if (error) {
     throw error;
@@ -227,15 +399,13 @@ export async function searchPublicProfiles(req, res) {
   return res.set('Cache-Control', 'no-store').json({ profiles, nextCursor });
 }
 
-// Returns the public page of a profile, found by username: level, points and completed trails.
-// A private profile answers 403 (only its owner can open it), an unknown username 404.
-export async function getPublicProfile(req, res) {
-  const { username } = req.params;
-  if (!username.trim() || username.includes('\0')) {
-    return res.status(400).json({ error: 'Invalid username.' });
-  }
+export function isValidUsername(username) {
+  return Boolean(username.trim()) && !username.includes('\0');
+}
 
-  const db = supabaseAsUser(req.token);
+// Reads a profile by username and checks that the caller can see it:
+// { profile, isMine } or { status, error } (404 unknown username, 403 private profile of someone else).
+export async function findVisibleProfile(db, username, userId) {
   const { data: profile, error } = await db
     .from('profiles')
     .select('id, username, display_name, bio, level, created_at, is_public')
@@ -243,9 +413,24 @@ export async function getPublicProfile(req, res) {
     .maybeSingle();
   if (error) throw error;
 
-  if (!profile) return res.status(404).json({ error: 'Profile not found' });
-  const isMine = profile.id === req.user.id;
-  if (!profile.is_public && !isMine) return res.status(403).json({ error: 'Profile is private' });
+  if (!profile) return { status: 404, error: 'Profile not found' };
+  const isMine = profile.id === userId;
+  if (!profile.is_public && !isMine) return { status: 403, error: 'Profile is private' };
+  return { profile, isMine };
+}
+
+// Returns the public page of a profile, found by username: level, points and completed trails.
+// A private profile answers 403 (only its owner can open it), an unknown username 404.
+export async function getPublicProfile(req, res) {
+  const { username } = req.params;
+  if (!isValidUsername(username)) {
+    return res.status(400).json({ error: 'Invalid username.' });
+  }
+
+  const db = supabaseAsUser(req.token);
+  const found = await findVisibleProfile(db, username, req.user.id);
+  if (found.status) return res.status(found.status).json({ error: found.error });
+  const { profile, isMine } = found;
 
   const [points, completed, levels] = await Promise.all([
     db.rpc('get_public_profile_points', { p_profile_ids: [profile.id] }),

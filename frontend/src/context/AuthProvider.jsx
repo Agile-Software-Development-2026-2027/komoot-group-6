@@ -8,7 +8,7 @@ import {
   STORAGE_KEY,
 } from '../config/auth.config.js';
 import { ApiError, apiRequest } from '../services/api.js';
-import { getCurrentUser, loginUser, logoutUser, refreshSession } from '../services/loginService.js';
+import { getCurrentUser, loginUser, loginWithGoogleTokens, logoutUser, refreshSession } from '../services/loginService.js';
 import { isSessionExpired } from '../utils/sessionExpiry.js';
 import { AuthContext } from './AuthContext.js';
 
@@ -178,6 +178,24 @@ export function AuthProvider({ children }) {
     [persist, setLastActivity]
   );
 
+  // Google login: like login, but the backend checks the tokens received from Supabase
+  // instead of email and password.
+  const loginWithGoogle = useCallback(
+    async ({ accessToken, refreshToken, rememberMe = false }) => {
+      const data = await loginWithGoogleTokens({ accessToken, refreshToken, rememberMe });
+      setLastActivity(Date.now());
+      persist(data.session);
+      setUser(data.user);
+      setSessionExpired(false);
+      return data.user;
+    },
+    [persist, setLastActivity]
+  );
+
+  // Replaces the logged-in user with new data from the backend
+  // (e.g. after "Complete your profile"): the session does not change.
+  const updateUser = useCallback((nextUser) => setUser(nextUser), []);
+
   // Logout: avvisa il backend, poi cancella la sessione locale anche se la chiamata fallisce, perché l'utente ha chiesto di uscire.
   const logout = useCallback(async () => {
     const token = sessionRef.current?.access_token;
@@ -290,10 +308,12 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user),
       sessionExpired,
       login,
+      loginWithGoogle,
       logout,
       authFetch,
+      updateUser,
     }),
-    [user, session, loading, sessionExpired, login, logout, authFetch]
+    [user, session, loading, sessionExpired, login, loginWithGoogle, logout, authFetch, updateUser]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

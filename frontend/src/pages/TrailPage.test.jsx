@@ -35,9 +35,20 @@ const auth = { isAuthenticated: true, user: { id: 'author' }, loading: false, au
 
 // The real map (MapLibre) cannot run in tests: a simple box that shows what it receives
 vi.mock('../components/TrailPage/TrailMap.jsx', () => ({
-  default: ({ trail }) => <div data-testid="trail-map">{trail.geometry.type}</div>,
+  default: ({ trail, children }) => <div data-testid="trail-map">{trail.geometry.type}{children}</div>,
+}));
+// Replay: no timeline by default; the fake replay has a button that ends it
+const replay = vi.hoisted(() => ({ timeline: null }));
+vi.mock('../components/HikeReplay/useHikeReplay.js', () => ({ useHikeReplay: () => replay.timeline }));
+vi.mock('../components/HikeReplay/HikeReplay.jsx', () => ({
+  default: ({ onEnd }) => <button type="button" onClick={onEnd}>Fake replay end</button>,
 }));
 vi.mock('./HomePage.jsx', () => ({ default: () => null }));
+// The whole App also checks that the profile is complete (Google sign-up): here it always is
+vi.mock('../components/RequireCompleteProfile.jsx', async () => {
+  const { Outlet } = await import('react-router-dom');
+  return { default: () => <Outlet /> };
+});
 
 const TRAIL_ID = 'f4ef6996-f2e9-4462-9d86-a56d15cbaff2';
 const COMMENT = {
@@ -83,6 +94,7 @@ function renderPage(id = TRAIL_ID) {
 beforeEach(() => {
   auth.isAuthenticated = true;
   auth.user = { id: 'author' };
+  replay.timeline = null;
   getTrailComments.mockResolvedValue({ comments: [], nextCursor: null });
 });
 
@@ -110,6 +122,25 @@ describe('TrailPage', () => {
     expect(screen.getByText('Giro ad anello tra i viali del campus.')).toBeTruthy();
     // The map receives the whole Feature, route included
     expect(screen.getByTestId('trail-map').textContent).toBe('LineString');
+  });
+
+  it('announces only the start and the end of the hike replay', async () => {
+    auth.user = { id: 'author', username: 'alba_trek' };
+    replay.timeline = { durationSec: 1800 };
+    getTrail.mockResolvedValue(FEATURE);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Replay hike' }));
+    const announcer = document.querySelector('[aria-live="polite"].visually-hidden');
+    expect(announcer.textContent).toBe("Replay of @alba_trek's hike started.");
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fake replay end' }));
+    expect(announcer.textContent).toBe('Replay finished.');
+    expect(screen.queryByRole('button', { name: 'Fake replay end' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replay hike' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Stop replay' }));
+    expect(announcer.textContent).toBe('Replay stopped.');
   });
 
   it('explains the difficulty and links to the directions to the start', async () => {
