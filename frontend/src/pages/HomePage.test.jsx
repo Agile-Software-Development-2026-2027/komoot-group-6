@@ -50,8 +50,15 @@ vi.mock('../context/useAuth.js', () => ({ useAuth: () => ({ user: { username: 'm
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
 }));
-vi.mock('../services/trailsService.js', () => ({ getTrail: vi.fn(), getTrailsInBounds: vi.fn() }));
+vi.mock('../services/trailsService.js', async (importOriginal) => {
+  const actual = await importOriginal();
 
+  return {
+    ...actual,
+    getTrail: vi.fn(),
+    getTrailsInBounds: vi.fn(),
+  };
+});
 const routes = ['First trail', 'Second trail'].map((name, i) => ({
   type: 'Feature', id: String(i), properties: { id: String(i), name },
   geometry: { type: 'LineString', coordinates: [[16 + i * 0.1, 39, 100], [16.01 + i * 0.1, 39.01, 120]] },
@@ -213,4 +220,86 @@ it('opens the leaderboard from the toolbar and closes it', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Close leaderboard' }));
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(trigger.getAttribute('aria-expanded')).toBe('false');
+});
+
+it('filters map markers by activity type and difficulty and can clear filters', async () => {
+  getTrailsInBounds.mockResolvedValueOnce({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        id: 'hike',
+        properties: {
+          id: 'hike',
+          name: 'Easy hike',
+          trailType: 'hiking',
+          difficulty: 'T',
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [16, 39],
+        },
+      },
+      {
+        type: 'Feature',
+        id: 'alpine',
+        properties: {
+          id: 'alpine',
+          name: 'Hard alpine',
+          trailType: 'alpine',
+          difficulty: 'EE',
+        },
+        geometry: {
+          type: 'Point',
+          coordinates: [16.1, 39],
+        },
+      },
+    ],
+  });
+
+  render(<HomePage />);
+
+  // Initially, both trails should appear.
+  expect(
+    await screen.findByRole('button', { name: 'Easy hike' })
+  ).toBeTruthy();
+
+  expect(
+    screen.getByRole('button', { name: 'Hard alpine' })
+  ).toBeTruthy();
+
+  // Open the filter panel.
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Filter trails' })
+  );
+
+  const panel = screen.getByRole('region', {
+    name: 'Filter trails',
+  });
+
+  // Select Hiking and Easy.
+  fireEvent.click(within(panel).getByLabelText('Hiking'));
+  fireEvent.click(within(panel).getByLabelText('Easy'));
+
+  // Only the matching trail should remain.
+  expect(
+    screen.getByRole('button', { name: 'Easy hike' })
+  ).toBeTruthy();
+
+  expect(
+    screen.queryByRole('button', { name: 'Hard alpine' })
+  ).toBeNull();
+
+  expect(
+  within(panel).getByRole('status').textContent
+).toContain('Showing 1 of 2 trails');
+  // Clear the filters.
+  fireEvent.click(
+    within(panel).getByRole('button', { name: 'Clear all' })
+  );
+
+  // Both trails should appear again.
+  expect(
+    screen.getByRole('button', { name: 'Hard alpine' })
+  ).toBeTruthy();
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState,useMemo } from 'react';
 import { useMap } from 'react-map-gl/maplibre';
 import MapLegend from '../components/MapView/MapLegend.jsx';
 import MapView from '../components/MapView/MapView.jsx';
@@ -15,7 +15,11 @@ import FriendRequestsButton from '../components/Notifications/FriendRequestsButt
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
 import { useAuth } from '../context/useAuth.js';
-import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon } from '../components/NearbyPanel/icons.jsx';
+import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon, FilterIcon } from '../components/NearbyPanel/icons.jsx';
+// Files user to filter the trails in the map view according to the selected activities and difficulties.
+import {filterMapTrails} from '../utils/filterMapTrails.js';
+import TrailFilters from '../components/MapView/TrailFilters.jsx';
+
 import {
   BOUNDS_DEBOUNCE_MS,
   FIT_TRACK_DURATION_MS,
@@ -104,6 +108,18 @@ export default function HomePage() {
   const name = user?.displayName || user?.username || user?.email || '?';
   // FeatureCollection of the start points of the visible area
   const [trails, setTrails] = useState(null);
+  // Filter for the trails in the map view
+  // Empty selections mean all activity types and difficulty levels.
+const [selectedActivities, setSelectedActivities] = useState([]);
+const [selectedDifficulties, setSelectedDifficulties] = useState([]);
+const filteredTrails = useMemo(
+  () =>
+    filterMapTrails(trails, {
+      activities: selectedActivities,
+      difficulties: selectedDifficulties,
+    }),
+  [trails, selectedActivities, selectedDifficulties]
+);
   const [trailRevision, setTrailRevision] = useState(0);
   // { id, lngLat, properties } of the clicked trail, null if none
   const [selected, setSelected] = useState(null);
@@ -176,9 +192,10 @@ export default function HomePage() {
       <section className="home-map" aria-label="Map">
         <MapView>
           <TrailsInView onLoad={setTrails} revision={trailRevision} authFetch={authFetch} />
-          <TrailStartsLayer data={trails} />
-          {/* What the colors and icons of the start points mean */}
+
+          <TrailStartsLayer data={filteredTrails} />
           <MapLegend />
+
           {trails && <TrailClick onSelect={handleSelect} />}
           <TrackLayer data={route} />
           <WaypointsLayer
@@ -194,6 +211,13 @@ export default function HomePage() {
             onClose={handleClose}
           />
           <MapToolbar>
+            <ToolbarButton
+              label="Filter trails"
+              icon={<FilterIcon />}
+              isActive={openPanel === 'filters'}
+              badge={selectedActivities.length + selectedDifficulties.length || undefined}
+              onClick={() => togglePanel('filters')}
+            />
             <ToolbarButton
               label="Trails nearby"
               icon={<TrailsIcon />}
@@ -231,6 +255,17 @@ export default function HomePage() {
               }}
             />
           </MapToolbar>
+          {/* Filters for the trails in the map view */}
+          <TrailFilters
+              isOpen={openPanel === 'filters'}
+              onClose={closePanel}
+              activities={selectedActivities}
+              onActivitiesChange={setSelectedActivities}
+              difficulties={selectedDifficulties}
+              onDifficultiesChange={setSelectedDifficulties}
+              visibleCount={filteredTrails?.features.length ?? 0}
+              totalCount={trails?.features.length ?? 0}
+            />
           {/* Trails near the center of the map, with filters and saving to the profile */}
           <NearbyPanel
             isOpen={openPanel === 'nearby'}

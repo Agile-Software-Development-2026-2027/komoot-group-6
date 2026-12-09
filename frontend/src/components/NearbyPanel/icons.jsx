@@ -177,3 +177,11 @@ export function CheckIcon() {
   );
 }
 
+// Funnel icon for the "Filter trails" map toolbar button
+export function FilterIcon() {
+  return (
+    <svg {...LINE} width="22" height="22">
+      <path d="M4 5h16l-6.5 7.5V19l-3 1v-7.5L4 5z" />
+    </svg>
+  );
+}
