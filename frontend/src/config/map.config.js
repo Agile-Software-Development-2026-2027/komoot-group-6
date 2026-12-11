@@ -1,5 +1,21 @@
 export const MAPTILER_API_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
 
+
+// MapTiler digital elevation model (DEM) source for 3D terrain.
+export const TERRAIN_SOURCE_ID = 'maptiler-terrain-dem';
+
+export const TERRAIN_DEM_URL =
+  `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${MAPTILER_API_KEY}`;
+
+// Camera and terrain settings used when enabling 3D mode.
+export const MAP_3D_SETTINGS = {
+  pitch: 58,
+  maxPitch: 65,
+  exaggeration: 1.35,
+  transitionMs: 700,
+};
+
+
 if (!MAPTILER_API_KEY) {
     console.warn("API key non trovata nel file .env!");
 }
