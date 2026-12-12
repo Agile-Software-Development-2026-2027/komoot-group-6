@@ -123,3 +123,11 @@
   outline: 3px solid var(--color-primary-hover);
   outline-offset: 2px;
 }
+
+/* 2D / 3D toggle button in the top-left corner */
+.terrainToggle {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  z-index: 5;
+}
