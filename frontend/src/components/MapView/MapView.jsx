@@ -14,10 +14,11 @@ import {
   DEFAULT_MAP_SETTINGS,
   HIDDEN_BASE_LAYERS,
   MAP_3D_SETTINGS,
-  MAP_BASE_STYLES,
   MAPTILER_API_KEY,
   RECENTER_DURATION_MS,
+  resolveMapStyle,
 } from '../../config/map.config.js';
+import { useTheme } from '../../context/useTheme.js';
 import useMap3D from '../../hooks/useMap3D.js';
 import Terrain3D from './Terrain3D.jsx';
 import TerrainToggleButton from './TerrainToggleButton.jsx';
@@ -64,16 +65,16 @@ function updateContourVisibility(map, is3D) {
 // The children (Source, Layer, Popup, panels...) go inside <Map> and there they can use useMap() from react-map-gl. 
 // so you can use it to add your own layers, popups, etc. on top of the base map.
 
-export default function MapView({ baseStyleId = MAP_BASE_STYLES[0].id, children }) {
+export default function MapView({ baseStyleId, children }) {
   const mapRef = useRef(null);
-  const baseStyle = MAP_BASE_STYLES.find((style) => style.id === baseStyleId) ?? MAP_BASE_STYLES[0];
+  const { isDark } = useTheme();
+  const baseStyle = resolveMapStyle(isDark, baseStyleId);
   const { is3D, maxPitch, toggle3D } = useMap3D();
 
-  useEffect(() => {
-    updateContourVisibility(mapRef.current?.getMap?.(), is3D);
-  }, [is3D]);
-
-
+useEffect(() => {
+  updateContourVisibility(mapRef.current?.getMap?.(), is3D);
+}, [is3D]);
+  
   if (!MAPTILER_API_KEY) {
     return (
       <p>

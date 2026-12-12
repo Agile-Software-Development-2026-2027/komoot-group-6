@@ -3,18 +3,28 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import TrailMap from './TrailMap.jsx';
+import { THEME_STORAGE_KEY } from '../../context/ThemeContext.js';
+import { ThemeProvider } from '../../context/ThemeProvider.jsx';
 
 const mock = vi.hoisted(() => ({ mapProps: null, trackProps: null, layers: [] }));
 
 vi.mock('maplibre-gl', () => ({ setWorkerUrl: vi.fn() }));
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 'worker.js' }));
-vi.mock('../../config/map.config.js', () => ({
-  MAPTILER_API_KEY: 'test-key',
-  MAP_BASE_STYLES: [{ id: 'outdoor', label: 'Outdoor', url: 'outdoor.json' }],
-  HIDDEN_BASE_LAYERS: [],
-  ROUTE_PADDING: 64,
-  POINT_ZOOM: 14,
-}));
+vi.mock('../../config/map.config.js', () => {
+  const styles = [
+    { id: 'outdoor', label: 'Outdoor', url: 'outdoor.json' },
+    { id: 'outdoor-dark', label: 'Outdoor Dark', url: 'outdoor-dark.json' },
+  ];
+  return {
+    MAPTILER_API_KEY: 'test-key',
+    MAP_BASE_STYLES: styles,
+    HIDDEN_BASE_LAYERS: [],
+    ROUTE_PADDING: 64,
+    POINT_ZOOM: 14,
+    resolveMapStyle: (isDark = false) =>
+      styles.find((s) => s.id === (isDark ? 'outdoor-dark' : 'outdoor')) ?? styles[0],
+  };
+});
 vi.mock('react-map-gl/maplibre', () => ({
   default: (props) => {
     mock.mapProps = props;
@@ -52,6 +62,8 @@ afterEach(() => {
   mock.mapProps = null;
   mock.trackProps = null;
   mock.layers = [];
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });
 
 describe('TrailMap', () => {
@@ -107,6 +119,20 @@ describe('TrailMap', () => {
     expect(mock.mapProps.initialViewState).toEqual({ longitude: 16.2, latitude: 39.3, zoom: 14 });
     expect(screen.queryByTestId('track')).toBeNull();
     expect(mock.layers).toHaveLength(0);
+  });
+
+  it('uses the dark map style and dark route casing in dark mode', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+
+    render(
+      <ThemeProvider>
+        <TrailMap trail={makeTrail(ROUTE)} />
+      </ThemeProvider>
+    );
+
+    expect(mock.mapProps.mapStyle).toBe('outdoor-dark.json');
+    expect(mock.layers).toHaveLength(1);
+    expect(mock.layers[0].paint['line-color']).toBe('#111613');
   });
 
   it('shows a message when there is nothing to draw', () => {

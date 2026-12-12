@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 import MapView from './MapView.jsx';
+import { THEME_STORAGE_KEY } from '../../context/ThemeContext.js';
+import { ThemeProvider } from '../../context/ThemeProvider.jsx';
 
-//basically FOR NOW there are 9 tests, if you add some update this comment
+//basically FOR NOW there are 10 tests, if you add some update this comment
 // 1 Show the map container
 // 2 Use the first base map, or the requested one
 // 3 Hide the layers indicated in HIDDEN_BASE_LAYERS
@@ -12,20 +14,32 @@ import MapView from './MapView.jsx';
 // 5 The re-center button brings the map back to the initial view
 // 6 Before re-centering, stop following the user's location
 // 7 Shows the children inside the map
-// 8 Toggles between 2D and 3D terrain mode
-// 9 Keeps the 3D pitch when re-centering in 3D mode
+// 8 Switches to the dark map style when dark mode is active
+// 9 Toggles between 2D and 3D terrain mode
+// 10 Keeps the 3D pitch when re-centering in 3D mode
 
-vi.mock('../../config/map.config.js', () => ({
-  MAPTILER_API_KEY: 'test-key',
-  DEFAULT_MAP_SETTINGS: { center: [16.25, 39.35], zoom: 12, pitch: 0, maxPitch: 0 },
-  MAP_3D_SETTINGS: { pitch: 68, maxPitch: 75, exaggeration: 1.35, transitionMs: 900 },
-  MAP_BASE_STYLES: [
+vi.mock('../../config/map.config.js', () => {
+  const styles = [
     { id: 'outdoor', label: 'Outdoor', url: 'outdoor.json' },
+    { id: 'outdoor-dark', label: 'Outdoor Dark', url: 'outdoor-dark.json' },
     { id: 'other', label: 'Other', url: 'other.json' },
-  ],
-  HIDDEN_BASE_LAYERS: ['Country border'],
-  RECENTER_DURATION_MS: 1000,
-}));
+  ];
+  return {
+    MAPTILER_API_KEY: 'test-key',
+    DEFAULT_MAP_SETTINGS: { center: [16.25, 39.35], zoom: 12, pitch: 0, maxPitch: 0 },
+    MAP_3D_SETTINGS: { pitch: 68, maxPitch: 75, exaggeration: 1.35, transitionMs: 900 },
+    MAP_BASE_STYLES: styles,
+    HIDDEN_BASE_LAYERS: ['Country border'],
+    RECENTER_DURATION_MS: 1000,
+    resolveMapStyle: (isDark = false, baseStyleId) => {
+      if (baseStyleId) {
+        return styles.find((s) => s.id === baseStyleId) ?? styles[0];
+      }
+      const targetId = isDark ? 'outdoor-dark' : 'outdoor';
+      return styles.find((s) => s.id === targetId) ?? styles[0];
+    },
+  };
+});
 
 const mock = vi.hoisted(() => ({ mapProps: null, easeTo: null, jumpTo: null }));
 
@@ -62,6 +76,8 @@ vi.mock(
 afterEach(() => {
   cleanup();
   mock.mapProps = null;
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });
 
 test('Shows the map container', () => {
@@ -125,6 +141,27 @@ test('Shows the children inside the map', () => {
 
   expect(screen.getByTestId('map')).toContainElement(screen.getByText('Controls'));
 });
+
+test('Switches to the dark map style when dark mode is active', () => {
+  window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+
+  render(
+    <ThemeProvider>
+      <MapView />
+    </ThemeProvider>
+  );
+
+  expect(screen.getByTestId('map')).toHaveAttribute('data-style', 'outdoor-dark.json');
+  cleanup();
+
+  render(
+    <ThemeProvider>
+      <MapView baseStyleId="other" />
+    </ThemeProvider>
+  );
+
+  expect(screen.getByTestId('map')).toHaveAttribute('data-style', 'other.json');
+  });
 
 test('Toggles between 2D and 3D terrain mode', () => {
   mock.easeTo = vi.fn();

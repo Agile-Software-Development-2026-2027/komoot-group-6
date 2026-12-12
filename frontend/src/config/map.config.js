@@ -23,10 +23,19 @@ if (!MAPTILER_API_KEY) {
 const styleUrl = (styleId) =>
     `https://api.maptiler.com/maps/${styleId}/style.json?key=${MAPTILER_API_KEY}`;
 
-// Mappe di base disponibili. La prima è quella iniziale.
+// Available base maps. The first one is the default light style.
 export const MAP_BASE_STYLES = [
     { id: 'outdoor', label: 'Outdoor', url: styleUrl('outdoor-v2') },
+    { id: 'outdoor-dark', label: 'Outdoor Dark', url: styleUrl('outdoor-v4-dark') },
 ];
+
+export function resolveMapStyle(isDark = false, baseStyleId) {
+    if (baseStyleId) {
+        return MAP_BASE_STYLES.find((style) => style.id === baseStyleId) ?? MAP_BASE_STYLES[0];
+    }
+    const targetId = isDark ? 'outdoor-dark' : MAP_BASE_STYLES[0].id;
+    return MAP_BASE_STYLES.find((style) => style.id === targetId) ?? MAP_BASE_STYLES[0];
+}
 
 // Layer degli stili MapTiler da nascondere sempre si possono cambiare in futuro
 // il layer non è rimosso ma solo nascosto, quindi si può riattivare in futuro

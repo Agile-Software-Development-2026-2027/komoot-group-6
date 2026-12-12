@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import LogoutButton from '../components/LogoutButton.jsx';
 import ShareProfile from '../components/ProfileShare/ShareProfile.jsx';
 import ProfileTrailList from '../components/ProfileTrails/ProfileTrailList.jsx';
@@ -106,6 +107,7 @@ export default function ProfilePage() {
             <ChevronLeftIcon />
             Back to home
           </Link>
+          <ThemeToggle />
         </nav>
 
         <header className="profile-heading">
