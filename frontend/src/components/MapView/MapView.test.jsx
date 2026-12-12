@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest';
 
 import MapView from './MapView.jsx';
 
-//basically FOR NOW there are 7 tests, if you add some update this comment
+//basically FOR NOW there are 9 tests, if you add some update this comment
 // 1 Show the map container
 // 2 Use the first base map, or the requested one
 // 3 Hide the layers indicated in HIDDEN_BASE_LAYERS
@@ -12,10 +12,13 @@ import MapView from './MapView.jsx';
 // 5 The re-center button brings the map back to the initial view
 // 6 Before re-centering, stop following the user's location
 // 7 Shows the children inside the map
+// 8 Toggles between 2D and 3D terrain mode
+// 9 Keeps the 3D pitch when re-centering in 3D mode
 
 vi.mock('../../config/map.config.js', () => ({
   MAPTILER_API_KEY: 'test-key',
   DEFAULT_MAP_SETTINGS: { center: [16.25, 39.35], zoom: 12, pitch: 0, maxPitch: 0 },
+  MAP_3D_SETTINGS: { pitch: 68, maxPitch: 75, exaggeration: 1.35, transitionMs: 900 },
   MAP_BASE_STYLES: [
     { id: 'outdoor', label: 'Outdoor', url: 'outdoor.json' },
     { id: 'other', label: 'Other', url: 'other.json' },
@@ -43,6 +46,10 @@ vi.mock('react-map-gl/maplibre', async () => {
 // here it is replaced by a placeholder.
 vi.mock('./UserLocationControl.jsx', () => ({
   default: () => <div data-testid="user-location" />,
+}));
+
+vi.mock('./Terrain3D.jsx', () => ({
+  default: ({ enabled }) => <div data-testid="terrain-3d" data-enabled={String(enabled)} />,
 }));
 
 vi.mock('maplibre-gl', () => ({ setWorkerUrl: vi.fn() }));
@@ -117,4 +124,39 @@ test('Shows the children inside the map', () => {
   render(<MapView><p>Controls</p></MapView>);
 
   expect(screen.getByTestId('map')).toContainElement(screen.getByText('Controls'));
+});
+
+test('Toggles between 2D and 3D terrain mode', () => {
+  mock.easeTo = vi.fn();
+  render(<MapView />);
+
+  expect(mock.mapProps.maxPitch).toBe(0);
+  expect(screen.getByTestId('terrain-3d')).toHaveAttribute('data-enabled', 'false');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to 3D terrain view' }));
+
+  expect(mock.mapProps.maxPitch).toBe(75);
+  expect(screen.getByTestId('terrain-3d')).toHaveAttribute('data-enabled', 'true');
+  expect(mock.easeTo).toHaveBeenCalledWith(expect.objectContaining({ pitch: 68, bearing: 0 }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to 2D map view' }));
+
+  expect(mock.mapProps.maxPitch).toBe(0);
+  expect(screen.getByTestId('terrain-3d')).toHaveAttribute('data-enabled', 'false');
+  expect(mock.easeTo).toHaveBeenLastCalledWith(expect.objectContaining({ pitch: 0, bearing: 0 }));
+});
+
+test('Keeps the 3D pitch when re-centering in 3D mode', () => {
+  mock.easeTo = vi.fn();
+  mock.jumpTo = vi.fn();
+  render(<MapView />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Switch to 3D terrain view' }));
+  mock.easeTo.mockClear();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Re-center map' }));
+
+  expect(mock.easeTo).toHaveBeenCalledWith(
+    expect.objectContaining({ center: [16.25, 39.35], zoom: 12, bearing: 0, pitch: 68 })
+  );
 });

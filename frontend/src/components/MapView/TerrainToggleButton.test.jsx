@@ -30,7 +30,7 @@ describe('TerrainToggleButton', () => {
     });
 
     expect(button.getAttribute('aria-pressed')).toBe('false');
-    expect(button.textContent).toContain('3D View');
+    expect(button.querySelector('[data-active="true"]').textContent).toBe('2D');
   });
 
   it('shows the 2D option when the map is in 3D mode', () => {
@@ -43,7 +43,7 @@ describe('TerrainToggleButton', () => {
     });
 
     expect(button.getAttribute('aria-pressed')).toBe('true');
-    expect(button.textContent).toContain('2D View');
+    expect(button.querySelector('[data-active="true"]').textContent).toBe('3D');
   });
 
   it('calls onToggle when clicked', () => {
