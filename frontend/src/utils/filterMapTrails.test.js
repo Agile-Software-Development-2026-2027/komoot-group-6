@@ -1,3 +1,4 @@
+
 import { describe, expect, it } from 'vitest';
 import { filterMapTrails } from './filterMapTrails.js';
 
@@ -17,15 +18,38 @@ const data = {
       id: '2',
       properties: {
         trailType: 'alpine',
-        difficulty: 'EE',
+        difficulty: 'E',
       },
     },
     {
       type: 'Feature',
       id: '3',
       properties: {
+        trailType: 'via_ferrata',
+        difficulty: 'EE',
+      },
+    },
+    {
+      type: 'Feature',
+      id: '4',
+      properties: {
+        trailType: 'hiking',
+        difficulty: 'EEA',
+      },
+    },
+    {
+      type: 'Feature',
+      id: '5',
+      properties: {
         trailType: 'trail_running',
-        difficulty: 'E',
+        difficulty: null,
+      },
+    },
+    {
+      type: 'Feature',
+      id: '6',
+      properties: {
+        trailType: 'hiking',
       },
     },
   ],
@@ -33,7 +57,35 @@ const data = {
 
 describe('filterMapTrails', () => {
   it('shows all trails when no filters are selected', () => {
-    expect(filterMapTrails(data).features).toHaveLength(3);
+    expect(filterMapTrails(data).features).toHaveLength(6);
+  });
+
+  it.each([
+    ['T', '1'],
+    ['E', '2'],
+    ['EE', '3'],
+    ['EEA', '4'],
+  ])(
+    'filters by the original CAI difficulty %s',
+    (difficulty, expectedId) => {
+      const result = filterMapTrails(data, {
+        difficulties: [difficulty],
+      });
+
+      expect(
+        result.features.map((feature) => feature.id)
+      ).toEqual([expectedId]);
+    }
+  );
+
+  it('includes null and missing difficulty when Not graded is selected', () => {
+    const result = filterMapTrails(data, {
+      difficulties: [null],
+    });
+
+    expect(
+      result.features.map((feature) => feature.id)
+    ).toEqual(['5', '6']);
   });
 
   it('filters by activity', () => {
@@ -41,33 +93,39 @@ describe('filterMapTrails', () => {
       activities: ['alpine'],
     });
 
-    expect(result.features.map((f) => f.id)).toEqual(['2']);
-  });
-
-  it('converts CAI difficulty values', () => {
-    const result = filterMapTrails(data, {
-      difficulties: ['easy'],
-    });
-
-    expect(result.features.map((f) => f.id)).toEqual(['1']);
+    expect(
+      result.features.map((feature) => feature.id)
+    ).toEqual(['2']);
   });
 
   it('combines activity and difficulty using AND', () => {
     const result = filterMapTrails(data, {
       activities: ['hiking'],
-      difficulties: ['easy'],
+      difficulties: ['EEA'],
     });
 
-    expect(result.features.map((f) => f.id)).toEqual(['1']);
+    expect(
+      result.features.map((feature) => feature.id)
+    ).toEqual(['4']);
   });
 
-  it('returns no results when the selected combinations do not match', () => {
+  it('returns no results when selected activity and difficulty do not match', () => {
     const result = filterMapTrails(data, {
       activities: ['hiking'],
-      difficulties: ['hard'],
+      difficulties: ['EE'],
     });
 
     expect(result.features).toHaveLength(0);
+  });
+
+  it('supports multiple difficulty categories using OR', () => {
+    const result = filterMapTrails(data, {
+      difficulties: ['T', 'EEA', null],
+    });
+
+    expect(
+      result.features.map((feature) => feature.id)
+    ).toEqual(['1', '4', '5', '6']);
   });
 
   it('does not mutate the original collection', () => {
@@ -75,6 +133,18 @@ describe('filterMapTrails', () => {
       activities: ['hiking'],
     });
 
-    expect(data.features).toHaveLength(3);
+    expect(data.features).toHaveLength(6);
+  });
+
+  it('returns an invalid collection unchanged', () => {
+    const invalid = {
+      type: 'FeatureCollection',
+    };
+
+    expect(
+      filterMapTrails(invalid, {
+        difficulties: ['T'],
+      })
+    ).toBe(invalid);
   });
 });

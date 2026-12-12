@@ -1,3 +1,4 @@
+
 import styles from './TrailFilters.module.css';
 
 // Available activity types.
@@ -8,11 +9,13 @@ const ACTIVITIES = [
   ['trail_running', 'Trail running'],
 ];
 
-// Available difficulty levels.
+// Available difficulty levels using the original backend CAI values.
 const DIFFICULTIES = [
-  ['easy', 'Easy'],
-  ['moderate', 'Intermediate'],
-  ['hard', 'Difficult'],
+  ['T', 'Easy'],
+  ['E', 'Intermediate'],
+  ['EE', 'Difficult'],
+  ['EEA', 'Expert'],
+  [null, 'Not graded'],
 ];
 
 // Reusable component for a group of checkboxes.
@@ -37,11 +40,11 @@ function FilterGroup({
 
       <div className={styles.options}>
         {options.map(([value, label]) => (
-          <label className={styles.option} key={value}>
+          <label className={styles.option} key={value ?? 'not-graded'}>
             <input
               type="checkbox"
               name={name}
-              value={value}
+              value={value ?? ''}
               checked={selected.includes(value)}
               onChange={() => toggle(value)}
             />
