@@ -1,8 +1,8 @@
-import { CAI_TO_DIFFICULTY } from '../services/trailsService.js';
+import { CAI_TO_DIFFICULTY } from '../config/difficulty.config.js';
 import { formatDistance, formatDuration, formatElevation } from './formatTrail.js';
 
 // Words used in the sentence for each difficulty level
-const LEVEL_WORDS = { easy: 'An easy', moderate: 'An intermediate', hard: 'A demanding' };
+const LEVEL_WORDS = { easy: 'An easy', moderate: 'An intermediate', hard: 'A demanding', expert: 'A very demanding' };
 
 // One sentence that sums up a trail, built only from its real data, e.g.
 // "An easy round trip of 4 km: about 1:00 h on foot, 40 m of climbing and a highest point of 240 m."

@@ -12,7 +12,6 @@ vi.mock('react-router-dom', () => ({
 vi.mock('../components/LogoutButton.jsx', () => ({ default: () => <button>Log out</button> }));
 vi.mock('../context/useAuth.js', () => ({ useAuth: vi.fn() }));
 vi.mock('../services/trailsService.js', () => ({
-  CAI_TO_DIFFICULTY: { T: 'easy', E: 'moderate', EE: 'hard', EEA: 'hard' },
   getSavedTrails: vi.fn(),
   getCompletedTrails: vi.fn(),
   getTrail: vi.fn(),

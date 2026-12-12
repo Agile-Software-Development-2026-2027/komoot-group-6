@@ -39,6 +39,14 @@ test('shows name, difficulty, estimated time, length, elevation gain and distanc
   expect(screen.getByText('1.3 km away')).toBeInTheDocument();
 });
 
+test('shows the 4th level and colors the dot like the marker of the trail on the map', () => {
+  render(<TrailCard trail={{ ...TRAIL, difficulty: 'expert' }} onSave={vi.fn()} />);
+
+  const difficulty = screen.getByText('Expert');
+  // TRAIL_MARKER_STYLE.difficulty.EEA = #3b1f6b
+  expect(difficulty.querySelector('span').style.background).toBe('rgb(59, 31, 107)');
+});
+
 test('shows the cover photo and falls back to the drawing if it does not load', () => {
   const { container } = render(
     <TrailCard trail={{ ...TRAIL, imageUrl: 'https://example.com/crati.jpg' }} onSave={vi.fn()} />

@@ -19,6 +19,7 @@ describe('trailSummary', () => {
 
   it('uses the difficulty, the shape and the type of the trail', () => {
     expect(trailSummary({ ...TRAIL, difficulty: 'EE' }, 60, false)).toMatch(/^A demanding one-way route/);
+    expect(trailSummary({ ...TRAIL, difficulty: 'EEA' }, 60, false)).toMatch(/^A very demanding one-way route/);
     expect(trailSummary({ ...TRAIL, difficulty: 'E' }, 60, null)).toMatch(/^An intermediate route/);
     expect(trailSummary({ ...TRAIL, trailType: 'trail_running' }, 60, true)).toMatch(
       /^An easy running round trip of 4 km: about 1:00 h running/

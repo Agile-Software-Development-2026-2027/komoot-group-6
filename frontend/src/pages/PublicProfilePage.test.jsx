@@ -15,7 +15,6 @@ const authFetch = vi.fn();
 vi.mock('../context/useAuth.js', () => ({ useAuth: () => ({ authFetch }) }));
 vi.mock('../services/profileService.js', () => ({ getPublicProfile: vi.fn() }));
 vi.mock('../services/trailsService.js', () => ({
-  CAI_TO_DIFFICULTY: { T: 'easy', E: 'moderate', EE: 'hard', EEA: 'hard' },
   getTrail: vi.fn(),
 }));
 

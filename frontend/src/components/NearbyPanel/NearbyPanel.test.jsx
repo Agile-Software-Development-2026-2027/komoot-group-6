@@ -19,6 +19,7 @@ import NearbyPanel from './NearbyPanel.jsx';
 // 10 With closed panel, the search still works and the number of trails is shown
 // 11 With a logged-in user, trails already saved in the profile have a filled bookmark
 // 12 Clicking the filled bookmark removes the trail from the saved ones
+// 13 There is one difficulty filter for each CAI grade: Difficult (EE) and Expert (EEA) are apart
 
 if (!HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -45,7 +46,7 @@ const TRAILS = [
 ];
 
 // How the backend answers: a FeatureCollection, with the difficulty in the CAI scale
-const CAI = { easy: 'T', moderate: 'E', hard: 'EE' };
+const CAI = { easy: 'T', moderate: 'E', hard: 'EE', expert: 'EEA' };
 function nearbyResponse(trails) {
   return {
     type: 'FeatureCollection',
@@ -406,4 +407,26 @@ test('clicking a trail calls onSelectTrail with the selected trail', async () =>
   expect(onSelectTrail).toHaveBeenCalledWith(
     expect.objectContaining({ name: 'Monte Cocuzzo', id: 't2' })
   );
+});
+
+test('has one difficulty filter for each CAI grade: Difficult (EE) and Expert (EEA) are apart', async () => {
+  mock.authFetch.mockResolvedValue(nearbyResponse([
+    ...TRAILS,
+    { id: 't3', name: 'Ferrata del Pollino', difficulty: 'expert', lengthM: 6100, elevationGainM: 780, distanceM: 9100, start: [16.2, 39.9] },
+  ]));
+  render(<NearbyPanel />);
+  await waitForSearch();
+
+  const filters = within(screen.getByRole('group', { name: 'Difficulty' })).getAllByRole('checkbox');
+  expect(filters.map((filter) => filter.closest('label').textContent)).toEqual(['Easy', 'Intermediate', 'Difficult', 'Expert']);
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Difficult' }));
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(screen.getByRole('heading', { name: 'Monte Cocuzzo' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Difficult' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Expert' }));
+  expect(screen.getAllByRole('article')).toHaveLength(1);
+  expect(screen.getByRole('heading', { name: 'Ferrata del Pollino' })).toBeInTheDocument();
+  expect(screen.getByRole('article')).toHaveTextContent('Expert');
 });

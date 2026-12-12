@@ -10,7 +10,7 @@ const authFetch = vi.fn();
 
 vi.mock('../../context/useAuth.js', () => ({ useAuth: () => ({ authFetch }) }));
 vi.mock('../../services/trailsService.js', async (importOriginal) => ({
-  ...(await importOriginal()), // keeps CAI_TO_DIFFICULTY
+  ...(await importOriginal()), // keeps the functions that are not mocked here
   getCompletedTrails: vi.fn(),
 }));
 vi.mock('../../utils/recapCard.js', () => ({ createRecapImage: vi.fn() }));

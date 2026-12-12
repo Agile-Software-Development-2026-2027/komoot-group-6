@@ -119,7 +119,7 @@ describe('getNearbyTrails', () => {
     const trails = await getNearbyTrails(authFetch, { lat: 0, lng: 0, radiusKm: 1 });
 
     // An unknown level stays as it is, a missing one becomes null
-    expect(trails.map((trail) => trail.difficulty)).toEqual(['easy', 'moderate', 'hard', 'hard', 'X', null]);
+    expect(trails.map((trail) => trail.difficulty)).toEqual(['easy', 'moderate', 'hard', 'expert', 'X', null]);
   });
 
   it('sets start to null when the start point is missing or invalid', async () => {
