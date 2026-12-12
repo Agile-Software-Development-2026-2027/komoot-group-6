@@ -34,6 +34,7 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/users/:username" element={<PublicProfilePage />} />
           <Route path="/trails/:id" element={<TrailPage />} />
+        
           <Route path="/map" element={<Navigate to="/" replace />} />
         </Route>
       </Route>

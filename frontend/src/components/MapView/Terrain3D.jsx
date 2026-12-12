@@ -1,5 +1,4 @@
-
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { Source, useMap } from 'react-map-gl/maplibre';
 
 import {
@@ -17,51 +16,84 @@ export default function Terrain3D({
   enabled = false,
   exaggeration = MAP_3D_SETTINGS.exaggeration,
 }) {
-  const { current: map } = useMap();
+  const { current: mapRef } = useMap();
+  const terrainAppliedRef = useRef(false);
 
   useEffect(() => {
+    const map = mapRef?.getMap();
     if (!map) return undefined;
 
+    const clearTerrain = () => {
+      terrainAppliedRef.current = false;
+      try {
+        // Guard in case the map instance was already destroyed on unmount
+        if (map.getStyle()) {
+          map.setTerrain(null);
+        }
+      } catch {
+        // Ignore cleanup errors during unmount/teardown
+      }
+    };
+
     if (!enabled) {
-      map.setTerrain(null);
+      clearTerrain();
       return undefined;
     }
 
     let active = true;
-    let terrainApplied = false;
 
-    // Apply terrain only after the DEM source has loaded.
-    const applyTerrain = () => {
-      if (!active || terrainApplied) return;
+    const applyTerrain = (event) => {
+      if (!active) return;
 
       if (
-        map.getSource(TERRAIN_SOURCE_ID) &&
-        map.isSourceLoaded(TERRAIN_SOURCE_ID)
+        event &&
+        event.sourceId &&
+        event.sourceId !== TERRAIN_SOURCE_ID
       ) {
-        try {
-          map.setTerrain({
-            source: TERRAIN_SOURCE_ID,
-            exaggeration,
-          });
+        return;
+      }
 
-          terrainApplied = true;
-        } catch {
-          // A terrain failure must not make the map unusable.
-          map.setTerrain(null);
-        }
+      const source = map.getSource(TERRAIN_SOURCE_ID);
+      if (!source || !map.isSourceLoaded(TERRAIN_SOURCE_ID)) {
+        return;
+      }
+
+      try {
+        map.setTerrain({
+          source: TERRAIN_SOURCE_ID,
+          exaggeration,
+        });
+        terrainAppliedRef.current = true;
+      } catch {
+        // A terrain failure must not make the map unusable.
+        clearTerrain();
       }
     };
 
-    // The source may finish loading after this effect runs.
+    // If terrain is already active and only exaggeration changed, update directly
+    if (terrainAppliedRef.current && map.getSource(TERRAIN_SOURCE_ID)) {
+      try {
+        map.setTerrain({
+          source: TERRAIN_SOURCE_ID,
+          exaggeration,
+        });
+        return () => {
+          active = false;
+        };
+      } catch {
+        clearTerrain();
+      }
+    }
+
     map.on('sourcedata', applyTerrain);
     applyTerrain();
 
     return () => {
       active = false;
       map.off('sourcedata', applyTerrain);
-      map.setTerrain(null);
+      clearTerrain();
     };
-  }, [map, enabled, exaggeration]);
+  }, [mapRef, enabled, exaggeration]);
 
   if (!enabled) return null;
 

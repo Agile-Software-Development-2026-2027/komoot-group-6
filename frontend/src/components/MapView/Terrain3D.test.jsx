@@ -1,8 +1,20 @@
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render } from '@testing-library/react';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+import {
+  cleanup,
+  render,
+} from '@testing-library/react';
 
 import Terrain3D from './Terrain3D.jsx';
+
 import {
   TERRAIN_SOURCE_ID,
   MAP_3D_SETTINGS,
@@ -12,14 +24,22 @@ const map = vi.hoisted(() => ({
   instance: {
     getSource: vi.fn(),
     isSourceLoaded: vi.fn(),
+    getStyle: vi.fn(),
     setTerrain: vi.fn(),
     on: vi.fn(),
     off: vi.fn(),
   },
+
+  mapRef: {
+    getMap: vi.fn(),
+  },
 }));
 
 vi.mock('react-map-gl/maplibre', () => ({
-  useMap: () => ({ current: map.instance }),
+  useMap: () => ({
+    current: map.mapRef,
+  }),
+
   Source: ({ id, type, url, tileSize, encoding }) => (
     <div
       data-testid="terrain-source"
@@ -36,8 +56,11 @@ describe('Terrain3D', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
+    map.mapRef.getMap.mockReturnValue(map.instance);
+
     map.instance.getSource.mockReturnValue({});
     map.instance.isSourceLoaded.mockReturnValue(true);
+    map.instance.getStyle.mockReturnValue({});
   });
 
   afterEach(() => {
@@ -50,6 +73,7 @@ describe('Terrain3D', () => {
     );
 
     expect(queryByTestId('terrain-source')).toBeNull();
+
     expect(map.instance.setTerrain).toHaveBeenCalledWith(null);
   });
 
@@ -86,6 +110,7 @@ describe('Terrain3D', () => {
     expect(sourceDataHandler).toBeTypeOf('function');
 
     map.instance.isSourceLoaded.mockReturnValue(true);
+
     sourceDataHandler();
 
     expect(map.instance.setTerrain).toHaveBeenCalledWith({
@@ -95,13 +120,16 @@ describe('Terrain3D', () => {
   });
 
   it('disables terrain when the component unmounts', () => {
-    const { unmount } = render(<Terrain3D enabled />);
+    const { unmount } = render(
+      <Terrain3D enabled />
+    );
 
     map.instance.setTerrain.mockClear();
 
     unmount();
 
     expect(map.instance.setTerrain).toHaveBeenCalledWith(null);
+
     expect(map.instance.off).toHaveBeenCalledWith(
       'sourcedata',
       expect.any(Function)
@@ -118,6 +146,7 @@ describe('Terrain3D', () => {
     rerender(<Terrain3D enabled={false} />);
 
     expect(queryByTestId('terrain-source')).toBeNull();
+
     expect(map.instance.setTerrain).toHaveBeenCalledWith(null);
   });
 });

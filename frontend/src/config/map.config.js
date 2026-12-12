@@ -9,10 +9,10 @@ export const TERRAIN_DEM_URL =
 
 // Camera and terrain settings used when enabling 3D mode.
 export const MAP_3D_SETTINGS = {
-  pitch: 58,
-  maxPitch: 65,
+  pitch: 68,
+  maxPitch: 75,
   exaggeration: 1.35,
-  transitionMs: 700,
+  transitionMs: 900,
 };
 
 
