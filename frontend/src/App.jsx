@@ -12,7 +12,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import TrailPage from './pages/TrailPage.jsx';
 import CompleteProfilePage from './pages/CompleteProfilePage.jsx';
 import RequireCompleteProfile from './components/RequireCompleteProfile.jsx';
-
+import Map3Dview from './pages/Map3Dview.jsx';
 export default function App() {
   return (
     <Routes>
@@ -34,7 +34,7 @@ export default function App() {
           <Route path="/profile" element={<ProfilePage />} />
           <Route path="/users/:username" element={<PublicProfilePage />} />
           <Route path="/trails/:id" element={<TrailPage />} />
-        
+          <Route path="/3d-view" element={<Map3Dview />} />
           <Route path="/map" element={<Navigate to="/" replace />} />
         </Route>
       </Route>
