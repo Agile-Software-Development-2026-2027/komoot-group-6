@@ -15,7 +15,6 @@ const DIFFICULTIES = [
   ['E', 'Intermediate'],
   ['EE', 'Difficult'],
   ['EEA', 'Expert'],
-  [null, 'Not graded'],
 ];
 
 // Reusable component for a group of checkboxes.

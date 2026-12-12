@@ -78,15 +78,6 @@ describe('filterMapTrails', () => {
     }
   );
 
-  it('includes null and missing difficulty when Not graded is selected', () => {
-    const result = filterMapTrails(data, {
-      difficulties: [null],
-    });
-
-    expect(
-      result.features.map((feature) => feature.id)
-    ).toEqual(['5', '6']);
-  });
 
   it('filters by activity', () => {
     const result = filterMapTrails(data, {
