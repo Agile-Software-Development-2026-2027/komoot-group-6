@@ -1,5 +1,4 @@
-import { CAI_TO_DIFFICULTY } from '../../services/trailsService.js';
-import { DIFFICULTY_LABELS } from '../NearbyPanel/difficulty.js';
+import { CAI_TO_DIFFICULTY, DIFFICULTY_LABELS } from '../../config/difficulty.config.js';
 import styles from './TrailPage.module.css';
 
 // The CAI scale (Club Alpino Italiano), from the easiest to the hardest grade,

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Marker, useMap } from 'react-map-gl/maplibre';
+import { DIFFICULTIES } from '../../config/difficulty.config.js';
 import { GPS_GRACE_MS, TRAIL_ZOOM } from '../../config/map.config.js';
 import {
   DEFAULT_RADIUS_KM,
@@ -18,7 +19,6 @@ import {
   uncompleteTrail,
   unsaveTrail,
 } from '../../services/trailsService.js';
-import { DIFFICULTIES } from './difficulty.js';
 import { CloseIcon, MapPinIcon } from './icons.jsx';
 import CompletionBanner from './CompletionBanner.jsx';
 import TrailCard from './TrailCard.jsx';

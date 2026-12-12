@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { DIFFICULTY_LABELS } from '../../config/difficulty.config.js';
+import { TRAIL_DIFFICULTY_COLORS, TRAIL_MARKER_STYLE } from '../../config/trailMarkers.config.js';
 import { SAVE_MESSAGE_MS } from '../../config/ui.config.js';
 import { useTrailCover } from '../../hooks/useTrailCover.js';
 import { completeTrailFromGpx } from '../../services/trailUploadsService.js';
@@ -10,7 +12,6 @@ import {
 } from '../../utils/formatTrail.js';
 import TrailDetailsLink from '../TrailPage/TrailDetailsLink.jsx';
 import CompleteTrailDialog from './CompleteTrailDialog.jsx';
-import { DIFFICULTY_LABELS } from './difficulty.js';
 import { BookmarkIcon, CheckIcon, ClimbIcon, ClockIcon, DistanceIcon, PinIcon } from './icons.jsx';
 import styles from './NearbyPanel.module.css';
 
@@ -36,6 +37,7 @@ const ART_COLORS = {
   easy: ['#e6f2e8', '#b5d9bd', '#6fae7f'],
   moderate: ['#e0eeef', '#a7cdd0', '#4f8f95'],
   hard: ['#e7eaf1', '#b4bdd1', '#5d6b8a'],
+  expert: ['#ece8f4', '#c4b8dc', '#6b5894'],
 };
 
 // Mountain skylines: each trail uses one, chosen from its id
@@ -245,7 +247,12 @@ export default function TrailCard({
         <div title="Difficulty">
           <dt className="visually-hidden">Difficulty</dt>
           <dd>
-            <span className={`${styles.dot} ${styles[trail.difficulty] ?? ''}`} aria-hidden="true" />
+            {/* Same color as the marker of the trail on the map */}
+            <span
+              className={styles.dot}
+              style={{ background: TRAIL_DIFFICULTY_COLORS[trail.difficulty] ?? TRAIL_MARKER_STYLE.ungraded }}
+              aria-hidden="true"
+            />
             {DIFFICULTY_LABELS[trail.difficulty] ?? trail.difficulty}
           </dd>
         </div>
