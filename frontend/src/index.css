@@ -1,18 +1,32 @@
 :root {
+  /* Brand & accent */
   --color-primary: #0f5257;
-  --color-primary-hover: #1b7076; 
-  --color-primary-light: #e0eeef; 
+  --color-primary-hover: #1b7076;
+  --color-primary-light: #e0eeef;
 
+  /* Surfaces & backgrounds */
+  --color-background: #eef4f4;
+  --color-surface: #ffffff;
+  --color-input: #f7fafa;
+  --bg-glow-start: #d7e9ea;
+  --bg-glow-end: #dcebe6;
+
+  /* Text & borders */
   --color-text: #17292b;
   --color-muted: #587073;
   --color-border: #c5d6d7;
-  --color-surface: #ffffff;
-  --color-input: #f7fafa;
-  --color-background: #eef4f4;
+
+  /* Semantic states */
   --color-error: #b3261e;
   --color-error-bg: #fdecea;
   --color-success: #1f6b3a;
   --color-success-bg: #e3f3e8;
+
+  /* Elevation & overlays */
+  --shadow-sm: 0 4px 14px rgb(0 0 0 / 0.14);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.18);
+  --shadow-lg: 0 20px 56px rgb(20 41 43 / 0.28);
+  --color-backdrop: rgb(20 41 43 / 0.52);
 
   /* Also in config/theme.js, for the map, the chart and the share image */
   --color-green: #16803c;
@@ -23,13 +37,46 @@
 
   /* Top of the map toolbar: below the profile icon (46px + 12px + gap) */
   --toolbar-top: 68px;
-
   --radius: 12px;
 
+  color-scheme: light;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--color-text);
   background: var(--color-background);
+}
+
+:root[data-theme='dark'] {
+  /* Brand & accent */
+  --color-primary: #26785c;
+  --color-primary-hover: #2f9270;
+  --color-primary-light: #1c3228;
+
+  /* Surfaces & backgrounds */
+  --color-background: #111613;
+  --color-surface: #1a231e;
+  --color-input: #141c18;
+  --bg-glow-start: #172720;
+  --bg-glow-end: #14221c;
+
+  /* Text & borders */
+  --color-text: #ecf2ee;
+  --color-muted: #8ea095;
+  --color-border: #2b3831;
+
+  /* Semantic states */
+  --color-error: #f28b82;
+  --color-error-bg: #3b1918;
+  --color-success: #5dd39e;
+  --color-success-bg: #173226;
+
+  /* Elevation & overlays */
+  --shadow-sm: 0 4px 14px rgb(0 0 0 / 0.42);
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 20px 56px rgb(0 0 0 / 0.65);
+  --color-backdrop: rgb(4 10 8 / 0.72);
+
+  color-scheme: dark;
 }
 
 * {
@@ -40,12 +87,12 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(circle at 0% 0%, #d7e9ea 0%, transparent 45%),
-    radial-gradient(circle at 100% 100%, #dcebe6 0%, transparent 40%),
+    radial-gradient(circle at 0% 0%, var(--bg-glow-start) 0%, transparent 45%),
+    radial-gradient(circle at 100% 100%, var(--bg-glow-end) 0%, transparent 40%),
     var(--color-background);
 }
 
-/* Visibile solo agli screen reader */
+/* Visible only to screen readers */
 .visually-hidden {
   position: absolute;
   width: 1px;

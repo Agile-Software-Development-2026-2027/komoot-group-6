@@ -14,6 +14,7 @@ import GpxUploadDialog from '../components/GpxUpload/GpxUploadDialog.jsx';
 import FriendRequestsButton from '../components/Notifications/FriendRequestsButton.jsx';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon, FilterIcon } from '../components/NearbyPanel/icons.jsx';
 // Files user to filter the trails in the map view according to the selected activities and difficulties.
@@ -188,6 +189,10 @@ const filteredTrails = useMemo(
           onToggle={() => togglePanel('notifications')}
           onClose={closePanel}
         />
+      </div>
+      {/* Theme toggle button, to the left of the notifications bell */}
+      <div className="home-theme">
+        <ThemeToggle />
       </div>
       <section className="home-map" aria-label="Map">
         <MapView>
