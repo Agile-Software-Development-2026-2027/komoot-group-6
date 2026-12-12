@@ -303,3 +303,18 @@ it('filters map markers by activity type and difficulty and can clear filters', 
     screen.getByRole('button', { name: 'Hard alpine' })
   ).toBeTruthy();
 });
+
+it('clamps out-of-range 3D map bounds before requesting trails', async () => {
+  const originalGetBounds = map.instance.getBounds;
+  map.instance.getBounds = () => ({ toArray: () => [[-210, -95], [220, 95]] });
+  getTrailsInBounds.mockResolvedValueOnce({ type: 'FeatureCollection', features: [] });
+
+  try {
+    render(<HomePage />);
+    await waitFor(() => {
+      expect(getTrailsInBounds).toHaveBeenCalledWith([-180, -90, 180, 90], authFetch);
+    });
+  } finally {
+    map.instance.getBounds = originalGetBounds;
+  }
+});
