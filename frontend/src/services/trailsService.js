@@ -1,3 +1,4 @@
+import { TRAIL_TIMES_SIZE } from '../config/leaderboard.config.js';
 import { ApiError, apiRequest } from './api.js';
 
 // Backend calls about trails.
@@ -149,6 +150,14 @@ export async function likeTrail(authFetch, trailId) {
 // Removes the like and returns the updated total.
 export async function unlikeTrail(authFetch, trailId) {
   return authFetch(`/trails/${encodeURIComponent(trailId)}/likes`, { method: 'DELETE' });
+}
+
+// Times of the trail, fastest first. Each entry:
+// { rank, username, displayName, level, durationSec, isEstimated, fromGpx, completedAt, isMine }.
+// Estimated times come last with rank null; the user's own time is added at the end when it is further down.
+export async function getTrailTimes(authFetch, trailId, limit = TRAIL_TIMES_SIZE) {
+  const data = await authFetch(`/trails/${encodeURIComponent(trailId)}/times?limit=${limit}`);
+  return data?.times ?? [];
 }
 
 
