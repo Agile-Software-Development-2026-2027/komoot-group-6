@@ -51,7 +51,6 @@ export function deleteTrailComment(authFetch, trailId, commentId) {
   });
 }
 
-// The backend uses the CAI scale (T, E, EE, EEA); cards and filters use easy / moderate / hard.
 // CAI grade -> level of the cards: it lives in config/difficulty.config.js.
 // Also exported from here for the files that still import it from the service (the map filter).
 export { CAI_TO_DIFFICULTY };
@@ -61,13 +60,14 @@ function toLngLat(point) {
   return isValid ? [point[0], point[1]] : null;
 }
 
-    // CAI grade -> level of the cards (config/difficulty.config.js); a level that is not in the table stays as it is
+// Converts a trail from the response into the format used by the cards.
+// Each trail is a GeoJSON Feature: the geometry is the starting point, the data is in properties.
 function toTrail(feature) {
   const props = feature?.properties ?? {};
   return {
     id: props.id ?? feature?.id,
     name: props.name,
-    // A level that is not in the table stays as it is
+    // CAI grade -> level of the cards (config/difficulty.config.js); a level that is not in the table stays as it is
     difficulty: CAI_TO_DIFFICULTY[props.difficulty] ?? props.difficulty ?? null,
     lengthM: props.lengthM,
     elevationGainM: props.ascentM,

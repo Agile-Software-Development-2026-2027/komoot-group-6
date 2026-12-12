@@ -55,6 +55,13 @@ export const TRAIL_DIFFICULTY_COLORS = Object.fromEntries(
   DIFFICULTIES.map(({ value, cai }) => [value, TRAIL_MARKER_STYLE.difficulty[cai]]),
 );
 
+export const TRAIL_ACTIVITY_NAMES = {
+  hiking: 'Hiking',
+  alpine: 'Alpine',
+  via_ferrata: 'Via ferrata',
+  trail_running: 'Trail running',
+};
+
 // Size of a marker in pixels (white border and shadow included) and its sharpness on high density screens
 export const MARKER_SIZE = 32;
 export const MARKER_PIXEL_RATIO = 2;
