@@ -8,13 +8,21 @@ const mock = vi.hoisted(() => ({ mapProps: null, trackProps: null, layers: [] })
 
 vi.mock('maplibre-gl', () => ({ setWorkerUrl: vi.fn() }));
 vi.mock('maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url', () => ({ default: 'worker.js' }));
-vi.mock('../../config/map.config.js', () => ({
-  MAPTILER_API_KEY: 'test-key',
-  MAP_BASE_STYLES: [{ id: 'outdoor', label: 'Outdoor', url: 'outdoor.json' }],
-  HIDDEN_BASE_LAYERS: [],
-  ROUTE_PADDING: 64,
-  POINT_ZOOM: 14,
-}));
+vi.mock('../../config/map.config.js', () => {
+  const styles = [
+    { id: 'outdoor', label: 'Outdoor', url: 'outdoor.json' },
+    { id: 'outdoor-dark', label: 'Outdoor Dark', url: 'outdoor-dark.json' },
+  ];
+  return {
+    MAPTILER_API_KEY: 'test-key',
+    MAP_BASE_STYLES: styles,
+    HIDDEN_BASE_LAYERS: [],
+    ROUTE_PADDING: 64,
+    POINT_ZOOM: 14,
+    resolveMapStyle: (isDark = false) =>
+      styles.find((s) => s.id === (isDark ? 'outdoor-dark' : 'outdoor')) ?? styles[0],
+  };
+});
 vi.mock('react-map-gl/maplibre', () => ({
   default: (props) => {
     mock.mapProps = props;

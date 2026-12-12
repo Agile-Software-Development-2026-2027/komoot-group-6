@@ -13,16 +13,27 @@ import MapView from './MapView.jsx';
 // 6 Before re-centering, stop following the user's location
 // 7 Shows the children inside the map
 
-vi.mock('../../config/map.config.js', () => ({
-  MAPTILER_API_KEY: 'test-key',
-  DEFAULT_MAP_SETTINGS: { center: [16.25, 39.35], zoom: 12, pitch: 0, maxPitch: 0 },
-  MAP_BASE_STYLES: [
+vi.mock('../../config/map.config.js', () => {
+  const styles = [
     { id: 'outdoor', label: 'Outdoor', url: 'outdoor.json' },
+    { id: 'outdoor-dark', label: 'Outdoor Dark', url: 'outdoor-dark.json' },
     { id: 'other', label: 'Other', url: 'other.json' },
-  ],
-  HIDDEN_BASE_LAYERS: ['Country border'],
-  RECENTER_DURATION_MS: 1000,
-}));
+  ];
+  return {
+    MAPTILER_API_KEY: 'test-key',
+    DEFAULT_MAP_SETTINGS: { center: [16.25, 39.35], zoom: 12, pitch: 0, maxPitch: 0 },
+    MAP_BASE_STYLES: styles,
+    HIDDEN_BASE_LAYERS: ['Country border'],
+    RECENTER_DURATION_MS: 1000,
+    resolveMapStyle: (isDark = false, baseStyleId) => {
+      if (baseStyleId) {
+        return styles.find((s) => s.id === baseStyleId) ?? styles[0];
+      }
+      const targetId = isDark ? 'outdoor-dark' : 'outdoor';
+      return styles.find((s) => s.id === targetId) ?? styles[0];
+    },
+  };
+});
 
 const mock = vi.hoisted(() => ({ mapProps: null, easeTo: null, jumpTo: null }));
 

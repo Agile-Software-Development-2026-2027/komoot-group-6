@@ -3,12 +3,13 @@ import Map, { Layer, Marker, NavigationControl, Source } from 'react-map-gl/mapl
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   HIDDEN_BASE_LAYERS,
-  MAP_BASE_STYLES,
   MAPTILER_API_KEY,
   POINT_ZOOM,
+  resolveMapStyle,
 } from '../../config/map.config.js';
 import { LAYER_PAINT_COLOR, LAYER_PAINT_WIDTH } from '../../config/theme.js';
 import { getWaypointMeta } from '../../config/waypoints.config.js';
+import { useTheme } from '../../context/useTheme.js';
 import { hideLayers } from '../../map/hideLayers.js';
 import { routeBounds } from '../../utils/routeBounds.js';
 import { snapPointToRoute } from '../../utils/snapToRoute.js';
@@ -26,6 +27,8 @@ export default function GpxWaypointMap({
   onMoveDraft,
   onMoveWaypoint,
 }) {
+  const { isDark } = useTheme();
+  const baseStyle = resolveMapStyle(isDark);
   const bounds = useMemo(() => routeBounds(routeFeature?.geometry), [routeFeature]);
   const draftMeta = getWaypointMeta(draftKind);
 
@@ -69,7 +72,7 @@ export default function GpxWaypointMap({
     <div className={styles.wrapper} aria-label="Waypoint placement map">
       <Map
         initialViewState={initialViewState}
-        mapStyle={MAP_BASE_STYLES[0].url}
+        mapStyle={baseStyle.url}
         transformStyle={hideBaseLayers}
         onClick={handleDraftMove}
         cursor={disabled ? 'default' : 'crosshair'}
@@ -82,7 +85,11 @@ export default function GpxWaypointMap({
             id="gpx-upload-route-casing"
             type="line"
             layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-            paint={{ 'line-color': '#ffffff', 'line-width': LAYER_PAINT_WIDTH + 4, 'line-opacity': 0.95 }}
+            paint={{
+              'line-color': isDark ? '#111613' : '#ffffff',
+              'line-width': LAYER_PAINT_WIDTH + 4,
+              'line-opacity': 0.95,
+            }}
           />
           <Layer
             id="gpx-upload-route-line"
