@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
 import MapView from './MapView.jsx';
+import { THEME_STORAGE_KEY } from '../../context/ThemeContext.js';
+import { ThemeProvider } from '../../context/ThemeProvider.jsx';
 
-//basically FOR NOW there are 7 tests, if you add some update this comment
+//basically FOR NOW there are 8 tests, if you add some update this comment
 // 1 Show the map container
 // 2 Use the first base map, or the requested one
 // 3 Hide the layers indicated in HIDDEN_BASE_LAYERS
@@ -12,6 +14,7 @@ import MapView from './MapView.jsx';
 // 5 The re-center button brings the map back to the initial view
 // 6 Before re-centering, stop following the user's location
 // 7 Shows the children inside the map
+// 8 Switches to the dark map style when dark mode is active
 
 vi.mock('../../config/map.config.js', () => {
   const styles = [
@@ -66,6 +69,8 @@ vi.mock(
 afterEach(() => {
   cleanup();
   mock.mapProps = null;
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });
 
 test('Shows the map container', () => {
@@ -128,4 +133,25 @@ test('Shows the children inside the map', () => {
   render(<MapView><p>Controls</p></MapView>);
 
   expect(screen.getByTestId('map')).toContainElement(screen.getByText('Controls'));
+});
+
+test('Switches to the dark map style when dark mode is active', () => {
+  window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+
+  render(
+    <ThemeProvider>
+      <MapView />
+    </ThemeProvider>
+  );
+
+  expect(screen.getByTestId('map')).toHaveAttribute('data-style', 'outdoor-dark.json');
+  cleanup();
+
+  render(
+    <ThemeProvider>
+      <MapView baseStyleId="other" />
+    </ThemeProvider>
+  );
+
+  expect(screen.getByTestId('map')).toHaveAttribute('data-style', 'other.json');
 });

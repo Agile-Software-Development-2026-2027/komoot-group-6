@@ -92,6 +92,12 @@ body {
     var(--color-background);
 }
 
+/* Boost terrain contrast and vegetation/water richness on dark map tiles
+   without altering DOM markers, popups, or map controls. */
+:root[data-theme='dark'] .maplibregl-canvas {
+  filter: brightness(1.18) contrast(1.12) saturate(1.18);
+}
+
 /* Visible only to screen readers */
 .visually-hidden {
   position: absolute;

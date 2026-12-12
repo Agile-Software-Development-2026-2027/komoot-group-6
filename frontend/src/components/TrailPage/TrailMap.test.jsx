@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import TrailMap from './TrailMap.jsx';
+import { THEME_STORAGE_KEY } from '../../context/ThemeContext.js';
+import { ThemeProvider } from '../../context/ThemeProvider.jsx';
 
 const mock = vi.hoisted(() => ({ mapProps: null, trackProps: null, layers: [] }));
 
@@ -60,6 +62,8 @@ afterEach(() => {
   mock.mapProps = null;
   mock.trackProps = null;
   mock.layers = [];
+  window.localStorage.clear();
+  delete document.documentElement.dataset.theme;
 });
 
 describe('TrailMap', () => {
@@ -115,6 +119,20 @@ describe('TrailMap', () => {
     expect(mock.mapProps.initialViewState).toEqual({ longitude: 16.2, latitude: 39.3, zoom: 14 });
     expect(screen.queryByTestId('track')).toBeNull();
     expect(mock.layers).toHaveLength(0);
+  });
+
+  it('uses the dark map style and dark route casing in dark mode', () => {
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'dark');
+
+    render(
+      <ThemeProvider>
+        <TrailMap trail={makeTrail(ROUTE)} />
+      </ThemeProvider>
+    );
+
+    expect(mock.mapProps.mapStyle).toBe('outdoor-dark.json');
+    expect(mock.layers).toHaveLength(1);
+    expect(mock.layers[0].paint['line-color']).toBe('#111613');
   });
 
   it('shows a message when there is nothing to draw', () => {
