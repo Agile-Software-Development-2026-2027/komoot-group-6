@@ -50,6 +50,7 @@ function queuedFile(file) {
     filename: file.name,
     name: file.name.replace(/\.gpx$/i, '').slice(0, 100),
     description: '',
+    tagsText: '',
     trailType: 'hiking',
     difficulty: '',
     isPublic: false,

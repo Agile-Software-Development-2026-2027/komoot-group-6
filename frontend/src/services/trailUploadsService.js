@@ -4,9 +4,13 @@ export function validateGpxFile(authFetch, file) {
   return authFetch('/gpx/parse', { method: 'POST', body });
 }
 
+function splitTags(text) {
+  return text.split(',').map((tag) => tag.trim()).filter(Boolean);
+}
+
 export function uploadTrail(
   authFetch,
-  { file, id, name, description, trailType, difficulty, isPublic, coverImage, waypoints = [] }
+  { file, id, name, description, trailType, difficulty, isPublic, coverImage, waypoints = [], tagsText = '' }
 ) {
   const body = new FormData();
   body.append('file', file);
@@ -17,6 +21,8 @@ export function uploadTrail(
   body.append('difficulty', difficulty);
   body.append('isPublic', String(isPublic));
   body.append('cover', coverImage, 'cover.jpg');
+  const tags = splitTags(tagsText);
+  if (tags.length > 0) body.append('tags', JSON.stringify(tags));
   if (waypoints.length > 0) {
     const payload = waypoints.map(({ kind, name: wpName, description: wpDescription, lng, lat, elevationM }) => ({
       kind,

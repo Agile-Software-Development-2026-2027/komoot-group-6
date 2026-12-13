@@ -36,6 +36,7 @@ const upsert = vi.fn();
 const findUpload = vi.fn();
 const savedUpload = vi.fn();
 const update = vi.fn();
+const upsertTrailTags = vi.fn();
 const rpc = vi.fn();
 const checkpointsInsert = vi.fn();
 const checkpointsExisting = vi.fn();
@@ -62,14 +63,17 @@ beforeEach(async () => {
   const lookup = { eq: vi.fn().mockReturnThis(), maybeSingle: findUpload };
   const checkpointsLookup = { eq: vi.fn().mockReturnThis(), limit: checkpointsExisting };
   supabaseAsUser.mockReturnValue({
-    from: (table) => (table === 'checkpoints'
-      ? { select: () => checkpointsLookup, insert: checkpointsInsert }
-      : { upsert, update, select: () => lookup }),
+    from: (table) => {
+      if (table === 'checkpoints') return { select: () => checkpointsLookup, insert: checkpointsInsert };
+      if (table === 'trail_tags') return { upsert: upsertTrailTags };
+      return { upsert, update, select: () => lookup };
+    },
     rpc,
   });
   upsert.mockReturnValue({ select: () => ({ maybeSingle: savedUpload }) });
   findUpload.mockResolvedValue({ data: null, error: null });
   savedUpload.mockResolvedValue({ data: { id: UPLOAD_ID }, error: null });
+  upsertTrailTags.mockResolvedValue({ error: null });
   checkpointsExisting.mockResolvedValue({ data: [], error: null });
   checkpointsInsert.mockReturnValue({
     select: vi.fn().mockResolvedValue({ data: [], error: null }),
@@ -104,6 +108,7 @@ it('saves the private JPEG locally and stores its trail with the authenticated o
     },
   }), { onConflict: 'id', ignoreDuplicates: true });
   expect(res.body.properties.imageUrl).toBeUndefined();
+  expect(upsertTrailTags).not.toHaveBeenCalled();
   expect(upsert.mock.calls[0][0].image_url).toMatch(/^trail-covers\/gpx-.*\.jpg$/);
 });
 
@@ -158,9 +163,10 @@ it('returns the saved trail on retry without writing another photo', async () =>
   expect(upsert).not.toHaveBeenCalled();
 });
 
-it('keeps the cover after a gateway timeout and reuses the saved trail on retry', async () => {
+it('keeps the cover and adds tags to the saved trail after a gateway timeout', async () => {
+  const fields = { tags: JSON.stringify(['Sila']) };
   savedUpload.mockResolvedValueOnce({ data: null, status: 504, error: { message: 'upstream request timeout' } });
-  const timedOut = await upload();
+  const timedOut = await upload(fields);
   expect(timedOut.status).toBe(504);
   expect(timedOut.body.error).toContain('Try again');
   expect(await readFile(coverPath() + '.pending')).toEqual(COVER);
@@ -168,8 +174,12 @@ it('keeps the cover after a gateway timeout and reuses the saved trail on retry'
   const image_url = upsert.mock.calls[0][0].image_url;
   findUpload.mockResolvedValueOnce({ data: { id: UPLOAD_ID, image_url }, error: null });
   rpc.mockResolvedValueOnce({ data: [{ id: UPLOAD_ID, name: 'Saved before timeout', lng: 16.2, lat: 39.3 }], error: null });
-  expect((await upload()).body.properties.name).toBe('Saved before timeout');
+  expect((await upload(fields)).body.properties.name).toBe('Saved before timeout');
   expect(upsert).toHaveBeenCalledTimes(1);
+  expect(upsertTrailTags).toHaveBeenCalledExactlyOnceWith(
+    { trail_id: UPLOAD_ID, tags: ['Sila'] },
+    { onConflict: 'trail_id', ignoreDuplicates: true },
+  );
   expect(await readFile(coverPath())).toEqual(COVER);
   expect(await readdir(coversDir)).toHaveLength(1);
 });
@@ -200,7 +210,7 @@ it('reports a missing visibility migration before writing a local photo', async 
   expect(await readdir(coversDir)).toEqual([]);
 });
 
-it('saves validated waypoints along with the uploaded GPX trail', async () => {
+it('saves private tags and validated waypoints along with the uploaded GPX trail', async () => {
   const waypoints = [
     { name: 'Belvedere', description: 'Vista sul lago', kind: 'viewpoint', lng: 16.205, lat: 39.305 },
     { name: 'Chiosco', description: '', kind: 'bar', lng: 16.208, lat: 39.309 },
@@ -215,8 +225,16 @@ it('saves validated waypoints along with the uploaded GPX trail', async () => {
     }),
   });
 
-  const res = await upload({ waypoints: JSON.stringify(waypoints) });
+  const res = await upload({
+    waypoints: JSON.stringify(waypoints),
+    tags: JSON.stringify([' Sila ', 'sila', 'Weekend']),
+  });
   expect(res.status).toBe(201);
+  expect(upsertTrailTags).toHaveBeenCalledWith(
+    { trail_id: UPLOAD_ID, tags: ['Sila', 'Weekend'] },
+    { onConflict: 'trail_id', ignoreDuplicates: true },
+  );
+  expect(res.body.properties.tags).toBeUndefined();
   expect(checkpointsInsert).toHaveBeenCalledWith([
     {
       trail_id: UPLOAD_ID,
@@ -241,6 +259,22 @@ it('saves validated waypoints along with the uploaded GPX trail', async () => {
     { id: 'cp-1', name: 'Belvedere', description: 'Vista sul lago', kind: 'viewpoint', position: 0, elevationM: null, lng: 16.205, lat: 39.305 },
     { id: 'cp-2', name: 'Chiosco', description: null, kind: 'bar', position: 1, elevationM: null, lng: 16.208, lat: 39.309 },
   ]);
+});
+
+it('rejects invalid tags before writing either the trail or its cover', async () => {
+  const res = await upload({ tags: JSON.stringify(['x'.repeat(31)]) });
+  expect(res.status).toBe(400);
+  expect(upsert).not.toHaveBeenCalled();
+  expect(upsertTrailTags).not.toHaveBeenCalled();
+  expect(await readdir(coversDir)).toEqual([]);
+});
+
+it('asks for the tags migration before writing a tagged trail', async () => {
+  findUpload.mockResolvedValue({ data: null, error: { code: 'PGRST200' } });
+  const res = await upload({ tags: JSON.stringify(['Sila']) });
+  expect(res.status).toBe(503);
+  expect(upsert).not.toHaveBeenCalled();
+  expect(await readdir(coversDir)).toEqual([]);
 });
 
 it('rejects invalid waypoints before staging a photo or inserting the trail', async () => {
