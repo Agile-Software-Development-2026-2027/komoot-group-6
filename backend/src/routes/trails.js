@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import { validateBbox, validateTrailId, validateNearbyQuery } from '../middlewares/validateTrailQuery.js';
-import { validateLeaderboardQuery } from '../middlewares/validateLeaderboardQuery.js';
+import { validateLeaderboardQuery, validateTrailTimesQuery } from '../middlewares/validateLeaderboardQuery.js';
 import { listTrails, getTrail, getTrailCover, getTrailWaypoints, nearbyTrails } from '../controllers/trailsController.js';
 import { getTrailLikes, likeTrail, unlikeTrail } from '../controllers/likesController.js';
 import { deleteTrailComment, getTrailComments, postTrailComment } from '../controllers/trailCommentsController.js';
-import { getTrailLeaderboard } from '../controllers/leaderboardController.js';
+import { getTrailLeaderboard, getTrailTimes } from '../controllers/leaderboardController.js';
 import { requireAuth, requireAuthIfPresent } from '../middlewares/requireAuth.js';
 import { uploadTrailGpx } from '../middlewares/uploadGpx.js';
 import { readGpx } from '../controllers/gpxController.js';
@@ -39,5 +39,7 @@ router.delete('/:id/likes', requireAuth, validateTrailId, unlikeTrail);
 
 // trail leaderboard ordered by points earned on this hike for logged in users
 router.get('/:id/leaderboard', requireAuth, validateTrailId, validateLeaderboardQuery, getTrailLeaderboard);
+// trail times, fastest first, for logged in users (estimated times last and without a rank)
+router.get('/:id/times', requireAuth, validateTrailId, validateTrailTimesQuery, getTrailTimes);
 
 export default router;

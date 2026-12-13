@@ -26,7 +26,8 @@ Run the files in the **SQL Editor** of Supabase, one at a time, in this order:
 | 15 | `trail_uploads.sql` | GPX duplicate check on import and publication |
 | 16 | `public_profile_page.sql` | `get_public_profile_completed`: public trails completed by a public profile (public profile page) |
 | 17 | `completed_trails_duration.sql` | duration in minutes for a completed trail |
-| 18 | `trail_tags.sql` | add tags for trails uploaded by the user |
+| 18 | `trail_times.sql` | `get_trail_times`: the times of a single trail, fastest first (trail page) |
+| 19 | `trail_tags.sql` | add tags for trails uploaded by the user |
 
 ## Good to know
 

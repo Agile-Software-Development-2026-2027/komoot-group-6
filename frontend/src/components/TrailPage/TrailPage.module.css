@@ -306,6 +306,26 @@
   padding-top: 28px;
   border-top: 1px solid color-mix(in srgb, var(--color-border) 70%, transparent);
 }
+/* Comments and times side by side: comments on the left, the times in a narrower column on the right */
+.commentsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 22.5rem);
+  gap: 56px;
+  align-items: start;
+}
+
+/* Guests do not see the times: the comments keep the whole width */
+.commentsRow > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Small screens: the times go under the comments */
+@media (max-width: 880px) {
+  .commentsRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
+  }
+}
 
 .sectionText {
   margin: 0;
