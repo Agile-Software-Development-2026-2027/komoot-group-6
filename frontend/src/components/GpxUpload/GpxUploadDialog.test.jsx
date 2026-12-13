@@ -17,11 +17,12 @@ vi.mock('../../context/useAuth.js', () => ({ useAuth: () => ({ authFetch }) }));
 vi.mock('react-router-dom', () => ({
   Link: ({ to, children, ...props }) => <a href={to} {...props}>{children}</a>,
 }));
-vi.mock('../../services/trailUploadsService.js', () => ({
+vi.mock('../../services/trailUploadsService.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   validateGpxFile: vi.fn(),
-  uploadTrail: vi.fn(),
   completeTrailFromGpx: vi.fn(),
 }));
+vi.mock('../../utils/prepareTrailCover.js', () => ({ prepareTrailCover: async (file) => file }));
 vi.mock('./GpxWaypointMap.jsx', () => ({ default: () => <div data-testid="gpx-map" /> }));
 
 const SAMPLE_FEATURES = [
@@ -67,6 +68,29 @@ describe('GpxUploadDialog', () => {
     expect(await screen.findByText('Time from GPX')).toBeInTheDocument();
     expect(screen.getByText('0:52 h · 4.8 km/h')).toBeInTheDocument();
     expect(screen.getByLabelText('Trail name')).toHaveValue('Pine Loop');
+  });
+
+  it('sends the entered tags with a GPX upload', async () => {
+    validateGpxFile.mockResolvedValueOnce({ features: SAMPLE_FEATURES });
+    authFetch.mockResolvedValueOnce(SAMPLE_FEATURES[0]);
+    const onSaved = vi.fn();
+    render(<GpxUploadDialog onClose={vi.fn()} onSaved={onSaved} onShowTrail={vi.fn()} />);
+
+    selectGpxFile();
+    fireEvent.change(await screen.findByLabelText('Tags (optional)'), { target: { value: 'Sila, Weekend' } });
+    fireEvent.change(screen.getByLabelText('Description'), { target: { value: 'A trail in the woods' } });
+    fireEvent.change(screen.getByLabelText('Difficulty'), { target: { value: 'E' } });
+    fireEvent.change(screen.getByLabelText('Cover photo'), {
+      target: { files: [new File(['jpeg'], 'cover.jpg', { type: 'image/jpeg' })] },
+    });
+    const save = screen.getByRole('button', { name: 'Save trail' });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    const [path, { body }] = authFetch.mock.calls[0];
+    expect(path).toBe('/trails');
+    expect(JSON.parse(body.get('tags'))).toEqual(['Sila', 'Weekend']);
   });
 
   it('skips the upload form for an existing trail and marks it as completed on confirmation', async () => {

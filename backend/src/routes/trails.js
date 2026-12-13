@@ -8,7 +8,7 @@ import { getTrailLeaderboard, getTrailTimes } from '../controllers/leaderboardCo
 import { requireAuth, requireAuthIfPresent } from '../middlewares/requireAuth.js';
 import { uploadTrailGpx } from '../middlewares/uploadGpx.js';
 import { readGpx } from '../controllers/gpxController.js';
-import { changeTrailVisibility, createUploadedTrail, updateTrailWaypoints } from '../controllers/uploadedTrailsController.js';
+import { changeTrailVisibility, createUploadedTrail, updateTrailTags, updateTrailWaypoints } from '../controllers/uploadedTrailsController.js';
 
 const router = Router();
 
@@ -23,6 +23,7 @@ router.get('/:id', validateTrailId, requireAuthIfPresent, getTrail);
 router.get('/:id/cover', validateTrailId, requireAuthIfPresent, getTrailCover);
 router.get('/:id/checkpoints', validateTrailId, requireAuthIfPresent, getTrailWaypoints);
 router.put('/:id/checkpoints', requireAuth, validateTrailId, updateTrailWaypoints);
+router.put('/:id/tags', requireAuth, validateTrailId, updateTrailTags);
 router.patch('/:id/visibility', requireAuth, validateTrailId, changeTrailVisibility);
 
 router.get('/:id/comments', validateTrailId, requireAuthIfPresent, getTrailComments);

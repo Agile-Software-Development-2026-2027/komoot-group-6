@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { PlusIcon } from '../NearbyPanel/icons.jsx';
+import TrailTagsField from '../TrailTagsField.jsx';
 import WaypointEditor from './WaypointEditor.jsx';
 import styles from './GpxUploadDialog.module.css';
 
@@ -73,6 +74,8 @@ export default function TrailUploadFields({ trail, disabled, onChange, onPhoto }
           placeholder="What should hikers know about this trail?"
           onChange={(event) => onChange({ description: event.target.value })} />
       </label>
+      <TrailTagsField className={styles.field} label="Tags (optional)" value={trail.tagsText}
+        onChange={(tagsText) => onChange({ tagsText })} />
       <div className={styles.pair}>
         <label className={styles.field}>
           Activity

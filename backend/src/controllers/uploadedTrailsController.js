@@ -8,11 +8,13 @@ import {
 } from '../services/checkpointsService.js';
 import { discardTrailCover, publishTrailCover, stageTrailCover } from '../services/trailCovers.js';
 import { getTrailById, isMissingColumn, toTrailFeature } from '../services/trailsService.js';
+import { parseUploadTrailTags, validateTrailTags } from '../utils/validateTrailTags.js';
 import { parseWaypoints } from '../utils/validateWaypoints.js';
 
 const TRAIL_TYPES = ['hiking', 'alpine', 'via_ferrata', 'trail_running'];
 const DIFFICULTIES = ['T', 'E', 'EE', 'EEA'];
 const DUPLICATE_MESSAGE = 'A similar public trail already exists.';
+const TAGS_MIGRATION_MESSAGE = 'Trail tags are waiting for the database migration.';
 const UPLOAD_COLUMNS = 'id, name, difficulty, length_m, is_public, created_at';
 
 function textField(value) {
@@ -48,17 +50,27 @@ async function duplicateResponse(res, error, db) {
   });
 }
 
-function findOwnedUpload(db, id, ownerId) {
+function findOwnedUpload(db, id, ownerId, { checkTags = false } = {}) {
   return db.from('trails')
-    .select('id, image_url')
+    .select(checkTags ? 'id, image_url, trail_tags(tags)' : 'id, image_url')
     .eq('id', id)
     .eq('created_by', ownerId)
     .eq('source', 'gpx')
     .maybeSingle();
 }
 
-async function sendExistingUpload(res, db, upload, waypoints) {
+async function saveInitialTrailTags(db, trailId, tags) {
+  if (tags.length === 0) return;
+
+  // A retry can fill in missing tags, but must preserve subsequent edits.
+  const { error } = await db.from('trail_tags')
+    .upsert({ trail_id: trailId, tags }, { onConflict: 'trail_id', ignoreDuplicates: true });
+  if (error) throw error;
+}
+
+async function sendExistingUpload(res, db, upload, waypoints, tags) {
   await publishTrailCover(upload.image_url);
+  await saveInitialTrailTags(db, upload.id, tags);
   if (waypoints.length > 0) {
     try {
       await saveTrailCheckpoints(upload.id, waypoints, db, { skipIfPresent: true });
@@ -113,6 +125,8 @@ export async function createUploadedTrail(req, res) {
   if (waypointsError) {
     return res.status(400).json({ error: waypointsError });
   }
+  const { tags, error: tagsError } = parseUploadTrailTags(req.body.tags);
+  if (tagsError) return res.status(400).json({ error: tagsError });
 
   const ownerId = req.user.id;
   const db = supabaseAsUser(req.token);
@@ -136,12 +150,17 @@ export async function createUploadedTrail(req, res) {
     created_by: ownerId,
   };
 
-  const { data: existing, error: lookupError } = await findOwnedUpload(db, trailId, ownerId);
+  const { data: existing, error: lookupError } = await findOwnedUpload(db, trailId, ownerId, {
+    checkTags: tags.length > 0,
+  });
+  if (lookupError?.code === 'PGRST200') {
+    return res.status(503).json({ error: TAGS_MIGRATION_MESSAGE });
+  }
   if (isMissingColumn(lookupError)) {
     return res.status(503).json({ error: 'GPX uploads are waiting for the database migration.' });
   }
   if (lookupError) throw lookupError;
-  if (existing) return sendExistingUpload(res, db, existing, waypoints);
+  if (existing) return sendExistingUpload(res, db, existing, waypoints, tags);
 
   // Each attempt stages its own photo. The row selects which file is used.
   row.image_url = await stageTrailCover(trailId, ownerId, cover.buffer);
@@ -170,10 +189,11 @@ export async function createUploadedTrail(req, res) {
     const { data: ownTrail, error: readError } = await findOwnedUpload(db, trailId, ownerId);
     if (readError) throw readError;
     if (!ownTrail) return res.status(409).json({ error: 'This upload id is already in use.' });
-    return sendExistingUpload(res, db, ownTrail, waypoints);
+    return sendExistingUpload(res, db, ownTrail, waypoints, tags);
   }
 
   await publishTrailCover(row.image_url);
+  await saveInitialTrailTags(db, trailId, tags);
   let savedWaypoints = [];
   if (waypoints.length > 0) {
     try {
@@ -191,13 +211,44 @@ export async function createUploadedTrail(req, res) {
 }
 
 export async function listUploadedTrails(req, res) {
-  const { data, error } = await supabaseAsUser(req.token).from('trails')
-    .select(UPLOAD_COLUMNS)
+  const db = supabaseAsUser(req.token);
+  const query = (columns) => db.from('trails')
+    .select(columns)
     .eq('created_by', req.user.id)
     .eq('source', 'gpx')
     .order('created_at', { ascending: false });
+  const { data, error } = await query(`${UPLOAD_COLUMNS}, trail_tags(tags)`);
+  res.set('Cache-Control', 'no-store');
+
+  if (error?.code === 'PGRST200') {
+    const uploads = await query(UPLOAD_COLUMNS);
+    if (uploads.error) throw uploads.error;
+    return res.json(uploads.data ?? []);
+  }
   if (error) throw error;
-  return res.set('Cache-Control', 'no-store').json(data ?? []);
+  return res.json((data ?? []).map(({ trail_tags, ...trail }) => ({
+    ...trail,
+    tags: trail_tags?.tags ?? [],
+  })));
+}
+
+export async function updateTrailTags(req, res) {
+  const { tags, error: validationError } = validateTrailTags(req.body?.tags);
+  if (validationError) return res.status(400).json({ error: validationError });
+
+  const db = supabaseAsUser(req.token);
+  const { id } = req.params;
+  const { data: trail, error: lookupError } = await findOwnedUpload(db, id, req.user.id, { checkTags: true });
+  if (lookupError?.code === 'PGRST200') {
+    return res.status(503).json({ error: TAGS_MIGRATION_MESSAGE });
+  }
+  if (lookupError) throw lookupError;
+  if (!trail) return res.status(404).json({ error: 'Trail not found' });
+
+  const { error } = await db.from('trail_tags')
+    .upsert({ trail_id: id, tags }, { onConflict: 'trail_id' });
+  if (error) throw error;
+  return res.json({ tags });
 }
 
 export async function changeTrailVisibility(req, res) {
