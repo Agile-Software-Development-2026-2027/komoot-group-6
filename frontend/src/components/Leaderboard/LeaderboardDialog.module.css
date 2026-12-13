@@ -29,7 +29,7 @@
 }
 
 .dialog::backdrop {
-  background: rgb(20 41 43 / 0.52);
+  background: var(--color-backdrop);
 }
 
 /* ---------- Header ---------- */
@@ -441,7 +441,7 @@
 }
 
 .row:hover {
-  background: #f3f8f8;
+  background: var(--color-primary-light);
 }
 
 .rank {
@@ -504,7 +504,7 @@
   height: 3px;
   margin-top: 0.3rem;
   overflow: hidden;
-  background: #e6eeee;
+  background: var(--color-border);
   border-radius: 999px;
 }
 
@@ -593,8 +593,8 @@
   align-items: center;
   gap: 0.625rem 0.75rem;
   padding: 0.75rem var(--gutter) 0.875rem;
-  background: #f4f8f8;
-  border-top: 1px solid #dbe6e6;
+  background: var(--color-background);
+  border-top: 1px solid var(--color-border);
 }
 
 .joinIcon {
@@ -815,7 +815,7 @@
 
 .emptyPodium {
   margin-bottom: 0.875rem;
-  color: #7a9092; /* 3.1:1 on the stage tint */
+  color: var(--color-muted);
 }
 
 .state .joinCta {
@@ -900,4 +900,60 @@
     outline: 2px solid transparent;
     outline-offset: -2px;
   }
+}
+
+/* Dark mode overrides (matching TrailTimes.module.css podium palette) */
+:global(:root[data-theme='dark']) .dialog {
+  --stage-top: var(--color-background);
+  --floor: #34443b;
+}
+
+:global(:root[data-theme='dark']) .headerIcon {
+  color: var(--gold);
+  background: rgb(251 191 36 / 0.14);
+}
+
+:global(:root[data-theme='dark']) .first {
+  --medal: #e8a33d;
+  --plinth-a: #3d3214;
+  --plinth-b: #5c4a17;
+  --plinth-ink: #fbd46a;
+}
+
+:global(:root[data-theme='dark']) .second {
+  --medal: #9fb0b2;
+  --plinth-a: #2c3638;
+  --plinth-b: #3d4a4d;
+  --plinth-ink: #d5e0e2;
+}
+
+:global(:root[data-theme='dark']) .third {
+  --medal: #d08850;
+  --plinth-a: #3a2a1e;
+  --plinth-b: #563a24;
+  --plinth-ink: #f3c49d;
+}
+
+:global(:root[data-theme='dark']) .row.mine {
+  background: var(--color-primary-light);
+}
+
+:global(:root[data-theme='dark']) .row.mine .bar {
+  background: var(--color-border);
+}
+
+:global(:root[data-theme='dark']) .row.mine .rank,
+:global(:root[data-theme='dark']) .chase,
+:global(:root[data-theme='dark']) .retry,
+:global(:root[data-theme='dark']) .joinIcon {
+  color: var(--color-text);
+}
+
+:global(:root[data-theme='dark']) .skeleton {
+  background: linear-gradient(90deg, var(--color-border) 30%, var(--color-background) 50%, var(--color-border) 70%) 100% 0 / 300% 100%;
+}
+
+:global(:root[data-theme='dark']) .skeletonPlinth,
+:global(:root[data-theme='dark']) .skeletonFloor {
+  background: var(--color-border);
 }
