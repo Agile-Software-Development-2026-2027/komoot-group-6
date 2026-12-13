@@ -16,28 +16,36 @@
   width: 46px;
   height: 46px;
   padding: 0;
-  color: #14532d;
-  background: #ffffff;
-  border: 1px solid #14532d;
+  color: var(--color-primary);
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
   border-radius: 50%;
-  box-shadow: 0 4px 14px rgba(0, 50, 20, 0.18);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
   transition: background 0.2s, transform 0.2s;
 }
 
+:global(:root[data-theme='dark']) .button {
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
 .button:hover {
-  background: #dcfce7;
+  background: var(--color-primary-light);
   transform: scale(1.05);
 }
 
 /* Button whose panel is open */
 .active,
-.active:hover {
+.active:hover,
+:global(:root[data-theme='dark']) .active,
+:global(:root[data-theme='dark']) .active:hover {
   color: #ffffff;
-  background: #14532d;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
 }
 
 .button:focus-visible {
-  outline: 3px solid #22c55e;
+  outline: 3px solid var(--color-primary-hover);
   outline-offset: 2px;
 }

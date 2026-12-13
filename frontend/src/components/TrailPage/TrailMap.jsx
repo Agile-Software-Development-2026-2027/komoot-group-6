@@ -4,11 +4,12 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {
   HIDDEN_BASE_LAYERS,
-  MAP_BASE_STYLES,
   MAPTILER_API_KEY,
   POINT_ZOOM,
   ROUTE_PADDING,
+  resolveMapStyle,
 } from '../../config/map.config.js';
+import { useTheme } from '../../context/useTheme.js';
 import { hideLayers } from '../../map/hideLayers.js';
 import { useFirstLabelLayerId } from '../../map/useFirstLabelLayerId.js';
 import { routeBounds } from '../../utils/routeBounds.js';
@@ -22,9 +23,9 @@ setWorkerUrl(workerUrl);
 // Same base map as the home page, with the same layers hidden
 const hideBaseLayers = hideLayers(HIDDEN_BASE_LAYERS);
 
-// White border drawn UNDER the red route: it makes the route stand out on any background,
+// Contrasting border drawn UNDER the red route: it makes the route stand out on any background,
 // like the highlighted tours on Komoot. Drawn below the text labels (place names stay readable).
-function RouteCasing({ data }) {
+function RouteCasing({ data, isDark }) {
   const beforeId = useFirstLabelLayerId();
 
   return (
@@ -34,16 +35,22 @@ function RouteCasing({ data }) {
         type="line"
         beforeId={beforeId}
         layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-        paint={{ 'line-color': '#ffffff', 'line-width': 9, 'line-opacity': 0.95 }}
+        paint={{
+          'line-color': isDark ? '#111613' : '#ffffff',
+          'line-width': 9,
+          'line-opacity': 0.95,
+        }}
       />
     </Source>
   );
 }
 
-// Map of one trail: the whole route highlighted with a white border, already zoomed
+// Map of one trail: the whole route highlighted with a contrasting border, already zoomed
 // so that the route fits. "trail" = the GeoJSON Feature returned by GET /api/trails/:id.
 // "children" are extra overlays drawn on the map (e.g. the hike replay).
 export default function TrailMap({ trail, children }) {
+  const { isDark } = useTheme();
+  const baseStyle = resolveMapStyle(isDark);
   const bounds = routeBounds(trail.geometry);
   const isRoute = trail.geometry?.type === 'LineString' || trail.geometry?.type === 'MultiLineString';
 
@@ -62,7 +69,7 @@ export default function TrailMap({ trail, children }) {
     <div className={styles.map}>
       <Map
         initialViewState={initialViewState}
-        mapStyle={MAP_BASE_STYLES[0].url}
+        mapStyle={baseStyle.url}
         transformStyle={hideBaseLayers}
         // Scrolling the page over the map does not zoom it: Ctrl + scroll (two fingers on phones) does
         cooperativeGestures
@@ -72,7 +79,7 @@ export default function TrailMap({ trail, children }) {
         <ScaleControl position="bottom-left" maxWidth={100} unit="metric" />
 
         {/* Order matters: the border first (below), then the route and waypoints on top */}
-        {isRoute && <RouteCasing data={trail} />}
+        {isRoute && <RouteCasing data={trail} isDark={isDark} />}
         {isRoute && <TrackLayer data={trail} id="trail-route" />}
         <WaypointsLayer waypoints={trail.properties?.waypoints} />
         {children}

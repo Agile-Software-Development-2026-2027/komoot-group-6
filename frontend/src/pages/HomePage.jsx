@@ -14,6 +14,7 @@ import GpxUploadDialog from '../components/GpxUpload/GpxUploadDialog.jsx';
 import FriendRequestsButton from '../components/Notifications/FriendRequestsButton.jsx';
 import { Link } from 'react-router-dom';
 import Avatar from '../components/Avatar.jsx';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 import { useAuth } from '../context/useAuth.js';
 import { PlusIcon, SearchIcon, TrailsIcon, TrophyIcon, FilterIcon } from '../components/NearbyPanel/icons.jsx';
 // Files user to filter the trails in the map view according to the selected activities and difficulties.
@@ -30,6 +31,21 @@ import { getTrail, getTrailsInBounds } from '../services/trailsService.js';
 import { routeBounds } from '../utils/routeBounds.js';
 import './HomePage.css';
 
+// Keep map bounds within valid Earth coordinates: when tilted in 3D and zoomed out,
+// MapLibre can report values past ±180/±90, which the trails API rejects with 400.
+function clamp(value, min, max) {
+  return Math.min(max, Math.max(min, value));
+}
+
+function clampBbox([west, south, east, north]) {
+  const minLng = clamp(west, -180, 180);
+  const minLat = clamp(south, -90, 90);
+  const maxLng = clamp(east, -180, 180);
+  const maxLat = clamp(north, -90, 90);
+  if (minLng >= maxLng || minLat >= maxLat) return null;
+  return [minLng, minLat, maxLng, maxLat];
+}
+
 // Keeps the trails of the visible area up to date: it asks for them at start and after every map move.
 // It must be placed inside <MapView> so it can use useMap().
 function TrailsInView({ onLoad, revision, authFetch }) {
@@ -43,12 +59,13 @@ function TrailsInView({ onLoad, revision, authFetch }) {
     let lastRequest = 0;
 
     const load = () => {
+      const bbox = clampBbox(map.getBounds().toArray().flat());
+      if (!bbox) return;
       const request = ++lastRequest;
-      getTrailsInBounds(map.getBounds().toArray().flat(), authFetch)
+      getTrailsInBounds(bbox, authFetch)
         .then((trails) => {
           if (request === lastRequest) onLoad(trails);
         })
-        // Backend down or error: the trails already shown stay.
         .catch(() => {});
     };
     const schedule = () => {
@@ -188,6 +205,10 @@ const filteredTrails = useMemo(
           onToggle={() => togglePanel('notifications')}
           onClose={closePanel}
         />
+      </div>
+      {/* Theme toggle button, to the left of the notifications bell */}
+      <div className="home-theme">
+        <ThemeToggle />
       </div>
       <section className="home-map" aria-label="Map">
         <MapView>

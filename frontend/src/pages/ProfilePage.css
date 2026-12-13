@@ -16,6 +16,15 @@
   color: var(--profile-ink);
 }
 
+:root[data-theme='dark'] .profile-page {
+  --profile-paper: #111613;
+  --profile-ink: #ecf2ee;
+  --profile-muted: #8ea095;
+  --profile-rule: #2b3831;
+  --profile-accent: #e86b24;
+  --profile-card: #1a231e;
+}
+
 .profile-content {
   max-width: 1120px;
   margin: 0 auto;
@@ -24,6 +33,9 @@
 
 .profile-bar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 
 /* Links and text buttons of the page */

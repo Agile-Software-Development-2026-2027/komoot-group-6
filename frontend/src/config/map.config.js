@@ -1,5 +1,21 @@
 export const MAPTILER_API_KEY = import.meta.env.VITE_MAPTILER_API_KEY;
 
+
+// MapTiler digital elevation model (DEM) source for 3D terrain.
+export const TERRAIN_SOURCE_ID = 'maptiler-terrain-dem';
+
+export const TERRAIN_DEM_URL =
+  `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${MAPTILER_API_KEY}`;
+
+// Camera and terrain settings used when enabling 3D mode.
+export const MAP_3D_SETTINGS = {
+  pitch: 68,
+  maxPitch: 75,
+  exaggeration: 1.35,
+  transitionMs: 900,
+};
+
+
 if (!MAPTILER_API_KEY) {
     console.warn("API key non trovata nel file .env!");
 }
@@ -7,10 +23,19 @@ if (!MAPTILER_API_KEY) {
 const styleUrl = (styleId) =>
     `https://api.maptiler.com/maps/${styleId}/style.json?key=${MAPTILER_API_KEY}`;
 
-// Mappe di base disponibili. La prima è quella iniziale.
+// Available base maps. The first one is the default light style.
 export const MAP_BASE_STYLES = [
     { id: 'outdoor', label: 'Outdoor', url: styleUrl('outdoor-v2') },
+    { id: 'outdoor-dark', label: 'Outdoor Dark', url: styleUrl('outdoor-v4-dark') },
 ];
+
+export function resolveMapStyle(isDark = false, baseStyleId) {
+    if (baseStyleId) {
+        return MAP_BASE_STYLES.find((style) => style.id === baseStyleId) ?? MAP_BASE_STYLES[0];
+    }
+    const targetId = isDark ? 'outdoor-dark' : MAP_BASE_STYLES[0].id;
+    return MAP_BASE_STYLES.find((style) => style.id === targetId) ?? MAP_BASE_STYLES[0];
+}
 
 // Layer degli stili MapTiler da nascondere sempre si possono cambiare in futuro
 // il layer non è rimosso ma solo nascosto, quindi si può riattivare in futuro

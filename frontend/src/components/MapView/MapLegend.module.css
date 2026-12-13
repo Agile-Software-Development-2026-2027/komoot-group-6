@@ -16,13 +16,17 @@
   padding: 0 14px;
   color: var(--color-primary);
   background: var(--color-surface);
-  border: 0;
+  border: 1px solid var(--color-border);
   border-radius: 999px;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-sm);
   font: inherit;
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+:global(:root[data-theme='dark']) .toggle {
+  color: var(--color-text);
 }
 
 .toggle:hover {
@@ -38,8 +42,9 @@
   padding: 10px 14px 12px;
   color: var(--color-text);
   background: var(--color-surface);
+  border: 1px solid var(--color-border);
   border-radius: 12px;
-  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-md);
   font-size: 0.8rem;
 }
 

@@ -1,11 +1,11 @@
-/* Contenitore MapLibre */
+/* MapLibre popup container */
 .track-popup .maplibregl-popup-content {
   padding: 0;
   border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--shadow-md);
   border: 1px solid var(--color-border);
-  background: var(--color-background, #ffffff);
+  background: var(--color-surface);
   color: var(--color-text);
   max-width: 290px;
   /* Prevent the popup from overflowing off-screen on small viewports */
@@ -13,18 +13,38 @@
   overflow-y: auto;
 }
 
+.track-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
+.track-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
+.track-popup.maplibregl-popup-anchor-top-right .maplibregl-popup-tip {
+  border-bottom-color: var(--color-surface);
+}
+
+.track-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip,
+.track-popup.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip,
+.track-popup.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip {
+  border-top-color: var(--color-surface);
+}
+
+.track-popup.maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: var(--color-surface);
+}
+
+.track-popup.maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: var(--color-surface);
+}
+
 .track-popup-card {
   display: flex;
   flex-direction: column;
 }
 
-/* Immagine di copertina */
+/* Cover image */
 .track-popup-image-container {
   position: relative;
   width: 100%;
   height: 125px;
   overflow: hidden;
-  background: #e2e8f0;
+  background: var(--color-input);
 }
 
 .track-popup-image {
@@ -34,15 +54,14 @@
   display: block;
 }
 
-/* Fallback se non c'è la foto */
+/* Fallback when no photo is available */
 .track-popup-image-placeholder {
   width: 100%;
   height: 48px;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-hover) 100%);
 }
 
-/* Pulsante X di chiusura posizionato sopra l'immagine */
-/* WCAG 2.5.5 richiede almeno 44×44 px di area cliccabile */
+/* Close button positioned over the cover image */
 .track-popup .maplibregl-popup-close-button {
   top: 4px;
   right: 4px;
@@ -73,7 +92,7 @@
   outline-offset: 2px;
 }
 
-/* Corpo della card */
+/* Card body */
 .track-popup-body {
   padding: 12px 14px 14px;
   display: flex;
@@ -97,33 +116,37 @@
   overflow-wrap: anywhere;
 }
 
-/* Badge difficoltà (es. T, E, EE o Facile) */
+/* Difficulty badge (e.g. T, E, EE or Easy) */
 .track-popup-badge {
   font-size: 0.7rem;
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 999px;
-  background: var(--color-primary-light, #e0e7ff);
-  color: var(--color-primary, #4338ca);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
   white-space: nowrap;
   flex-shrink: 0;
+}
+
+:root[data-theme='dark'] .track-popup-badge {
+  color: var(--color-text);
 }
 
 .track-popup-subtitle {
   margin: 0;
   font-size: 0.8rem;
-  color: var(--color-muted, #64748b);
+  color: var(--color-muted);
   text-transform: capitalize;
 }
 
-/* Riga con le 3 metriche essenziali */
+/* Row with the 3 key metrics */
 .track-popup-stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   padding: 8px 10px;
-  background: var(--color-card-bg, #f8fafc);
-  border: 1px solid var(--color-border, #e2e8f0);
+  background: var(--color-input);
+  border: 1px solid var(--color-border);
   border-radius: 8px;
   text-align: center;
 }
@@ -138,17 +161,17 @@
   font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  color: var(--color-muted, #64748b);
+  color: var(--color-muted);
   font-weight: 600;
 }
 
 .track-popup-stat-value {
   font-size: 0.8125rem;
   font-weight: 700;
-  color: var(--color-text, #1e293b);
+  color: var(--color-text);
 }
 
-/* Pulsante View trail details */
+/* View trail details CTA */
 .track-popup-details {
   display: flex;
   align-items: center;
@@ -159,7 +182,7 @@
   font-size: 0.8125rem;
   font-weight: 600;
   color: #ffffff;
-  background: var(--color-primary, #6366f1);
+  background: var(--color-primary);
   text-decoration: none;
   border-radius: 8px;
   transition: opacity 0.15s ease, transform 0.1s ease;
@@ -175,6 +198,6 @@
 }
 
 .track-popup-details:focus-visible {
-  outline: 3px solid var(--color-primary, #6366f1);
+  outline: 3px solid var(--color-primary);
   outline-offset: 2px;
 }

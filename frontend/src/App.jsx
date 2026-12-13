@@ -12,7 +12,6 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import TrailPage from './pages/TrailPage.jsx';
 import CompleteProfilePage from './pages/CompleteProfilePage.jsx';
 import RequireCompleteProfile from './components/RequireCompleteProfile.jsx';
-
 export default function App() {
   return (
     <Routes>

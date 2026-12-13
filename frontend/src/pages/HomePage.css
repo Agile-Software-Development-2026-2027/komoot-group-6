@@ -31,6 +31,14 @@
   z-index: 6;
 }
 
+/* Theme toggle: same row as the profile icon, to the left of the notifications bell */
+.home-theme {
+  position: absolute;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: calc(12px + 46px + 10px + 46px + 10px);
+  z-index: 6;
+}
+
 .home-profile .avatar {
   width: 46px;
   height: 46px;

@@ -4,9 +4,29 @@
   border: 1px solid var(--color-border);
   background: var(--color-surface);
   color: var(--color-text);
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+  box-shadow: var(--shadow-md);
   max-height: min(260px, calc(100vh - 140px));
   overflow-y: auto;
+}
+
+.popup:global(.maplibregl-popup-anchor-left) :global(.maplibregl-popup-tip) {
+  border-right-color: var(--color-surface);
+}
+
+.popup:global(.maplibregl-popup-anchor-right) :global(.maplibregl-popup-tip) {
+  border-left-color: var(--color-surface);
+}
+
+.popup:global(.maplibregl-popup-anchor-top) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-top-left) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-top-right) :global(.maplibregl-popup-tip) {
+  border-bottom-color: var(--color-surface);
+}
+
+.popup:global(.maplibregl-popup-anchor-bottom) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-bottom-left) :global(.maplibregl-popup-tip),
+.popup:global(.maplibregl-popup-anchor-bottom-right) :global(.maplibregl-popup-tip) {
+  border-top-color: var(--color-surface);
 }
 
 .popup :global(.maplibregl-popup-close-button) {

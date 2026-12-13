@@ -1,0 +1,74 @@
+
+.toggleButton {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+
+  width: 88px;
+  height: 44px;
+  padding: 4px;
+
+  border: 1px solid #14532d;
+  border-radius: 999px;
+  background-color: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+
+  font: inherit;
+  box-shadow: 0 4px 14px rgba(0, 50, 20, 0.18);
+  cursor: pointer;
+  transition: box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+.toggleButton:hover {
+  background-color: #f0fdf4;
+  box-shadow: 0 6px 18px rgba(0, 50, 20, 0.24);
+}
+
+.toggleButton:focus-visible {
+  outline: 3px solid #22c55e;
+  outline-offset: 2px;
+}
+
+/* Sliding pill indicator */
+.thumb {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  height: calc(100% - 8px);
+
+  border-radius: 999px;
+  background-color: #14532d;
+  box-shadow: 0 2px 6px rgba(20, 83, 45, 0.3);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.toggleButton[aria-pressed='true'] .thumb {
+  transform: translateX(100%);
+}
+
+.option {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  line-height: 1;
+  color: #14532d;
+  transition: color 0.18s ease;
+  user-select: none;
+}
+
+.option[data-active='true'] {
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+}
