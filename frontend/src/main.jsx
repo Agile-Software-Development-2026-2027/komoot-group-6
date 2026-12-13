@@ -3,17 +3,18 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthProvider.jsx';
+import { ThemeProvider } from './context/ThemeProvider.jsx';
 import './index.css';
 
-// Punto di ingresso: React prende il controllo del <div id="root"> in index.html
+// Entry point: React mounts inside <div id="root"> in index.html
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    {/* BrowserRouter rende il routing disponibile a ogni componente */}
-    <BrowserRouter>
-      {/* AuthProvider rende lo stato di accesso disponibile a ogni componente */}
-      <AuthProvider>
-        <App />
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   </StrictMode>
 );

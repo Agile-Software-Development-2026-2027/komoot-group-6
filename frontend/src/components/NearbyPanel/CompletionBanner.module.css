@@ -12,7 +12,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  box-shadow: 0 12px 30px rgb(20 41 43 / 0.24);
+  box-shadow: var(--shadow-md); 
   pointer-events: none;
   animation: slide var(--banner-duration) cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }

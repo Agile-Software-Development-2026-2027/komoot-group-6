@@ -10,38 +10,49 @@
   height: 100%;
 }
 
-.map {
-  width: 100%;
-  height: 100%;
-}
-
 /* Shared control theme */
 .map :global(.maplibregl-ctrl-group) {
-  background: #ffffff;
-  border: 1px solid #14532d;
+  background: var(--color-surface);
+  border: 1px solid var(--color-primary);
   border-radius: 16px;
-  box-shadow: 0 4px 14px rgba(0, 50, 20, 0.18);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
+}
+
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-group) {
+  border-color: var(--color-border);
 }
 
 /* Control buttons */
 .map :global(.maplibregl-ctrl-group button) {
   width: 44px;
   height: 44px;
-  background-color: #ffffff;
-  color: #14532d;
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.map :global(.maplibregl-ctrl-group button + button) {
+  border-top-color: var(--color-border);
 }
 
 /* Hover */
 .map :global(.maplibregl-ctrl-group button:hover) {
-  background-color: #dcfce7;
+  background-color: var(--color-primary-light);
 }
 
-/* Zoom button icons */
+/* Zoom, compass and geolocation icons */
 .map :global(.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon),
-.map :global(.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon) {
-  filter: invert(23%) sepia(43%)
-          saturate(879%) hue-rotate(91deg);
+.map :global(.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon),
+.map :global(.maplibregl-ctrl-compass .maplibregl-ctrl-icon),
+.map :global(.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon) {
+  filter: invert(23%) sepia(43%) saturate(879%) hue-rotate(91deg);
+}
+
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon),
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon),
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-compass .maplibregl-ctrl-icon),
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon) {
+  filter: brightness(0) invert(92%) sepia(6%) saturate(220%) hue-rotate(95deg);
 }
 
 /* Compass */
@@ -49,25 +60,29 @@
   border-radius: 50%;
 }
 
-/* Compass icon */
-.map :global(.maplibregl-ctrl-compass .maplibregl-ctrl-icon) {
-  filter: invert(23%) sepia(43%)
-          saturate(879%) hue-rotate(91deg);
-}
-
-/* Geolocation */
-.map :global(.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon) {
-  filter: invert(23%) sepia(43%)
-          saturate(879%) hue-rotate(91deg);
-}
-
 /* Scale bar */
 .map :global(.maplibregl-ctrl-scale) {
-  background: rgba(255, 255, 255, 0.95);
-  border-color: #14532d;
-  color: #14532d;
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
   border-radius: 4px;
   font-weight: 600;
+  opacity: 0.95;
+}
+
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-scale) {
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+/* Attribution pill in dark mode */
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-attrib) {
+  background: color-mix(in srgb, var(--color-surface) 88%, transparent);
+  color: var(--color-muted);
+}
+
+:global(:root[data-theme='dark']) .map :global(.maplibregl-ctrl-attrib a) {
+  color: var(--color-text);
 }
 
 /* Re-center button */
@@ -84,23 +99,28 @@
   width: 46px;
   height: 46px;
 
-  background: white;
-  color: #14532d;
-  border: 1px solid #14532d;
+  background: var(--color-surface);
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
   border-radius: 50%;
 
-  box-shadow: 0 4px 14px rgba(0, 50, 20, 0.18);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
   transition: background 0.2s, transform 0.2s;
 }
 
+:global(:root[data-theme='dark']) .recenterButton {
+  color: var(--color-text);
+  border-color: var(--color-border);
+}
+
 .recenterButton:hover {
-  background: #dcfce7;
+  background: var(--color-primary-light);
   transform: scale(1.05);
 }
 
 .recenterButton:focus-visible {
-  outline: 3px solid #22c55e;
+  outline: 3px solid var(--color-primary-hover);
   outline-offset: 2px;
 }
 

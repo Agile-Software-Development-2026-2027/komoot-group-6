@@ -232,7 +232,7 @@ const handleMouseMove = (state) => {
                 onMouseLeave={() => onHover?.(null)}
               >
                 <CartesianGrid
-                  stroke="#d7ddd8"
+                  stroke="var(--color-border)"
                   strokeDasharray="5 5"
                   vertical
                 />
@@ -242,9 +242,9 @@ const handleMouseMove = (state) => {
                   type="number"
                   domain={['dataMin', 'dataMax']}
                   tickFormatter={(value) => Number(value).toFixed(1)}
-                  tick={{ fontSize: 11, fill: '#66746b' }}
+                  tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
                   tickLine={false}
-                  axisLine={{ stroke: '#cbd5ce' }}
+                  axisLine={{ stroke: 'var(--color-border)' }}
                   minTickGap={20}
                   unit=" km"
                 />
@@ -254,7 +254,7 @@ const handleMouseMove = (state) => {
                   type="number"
                   domain={['auto', 'auto']}
                   tickFormatter={(value) => Math.round(value)}
-                  tick={{ fontSize: 11, fill: '#66746b' }}
+                  tick={{ fontSize: 11, fill: 'var(--color-muted)' }}
                   tickLine={false}
                   axisLine={false}
                   width={65}
@@ -264,7 +264,7 @@ const handleMouseMove = (state) => {
                 <Tooltip
                   content={<ElevationTooltip />}
                   cursor={{
-                    stroke: '#567b58',
+                    stroke: 'var(--color-primary)',
                     strokeDasharray: '4 4',
                   }}
                 />
@@ -278,8 +278,8 @@ const handleMouseMove = (state) => {
                   dot={false}
                   activeDot={{
                     r: 4,
-                    fill: '#236c35',
-                    stroke: '#ffffff',
+                    fill: 'var(--color-primary)',
+                    stroke: 'var(--color-surface)',
                     strokeWidth: 2,
                   }}
                   isAnimationActive={false}

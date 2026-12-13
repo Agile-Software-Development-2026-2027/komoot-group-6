@@ -13,7 +13,7 @@
   color: var(--color-text);
   background: var(--color-surface);
   border-radius: 16px;
-  box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-md);
 }
 
 /* Header: title, status sentence and arrow to close/open */
@@ -266,7 +266,7 @@
   height: 32px;
   padding: 0;
   color: var(--color-muted);
-  background: var(--color-card-bg, #f1f5f9);
+  background: var(--color-input);
   border: 1px solid var(--color-border);
   border-radius: 50%;
   cursor: pointer;
@@ -281,9 +281,9 @@
 }
 
 .completeBtn:hover:not(:disabled) {
-  color: var(--color-green);
-  border-color: var(--color-green);
-  background: #e6f9ed;
+  color: var(--color-success); 
+  border-color: var(--color-success); 
+  background: var(--color-success-bg);
   transform: translateY(-1px);
 }
 
@@ -445,7 +445,7 @@
   background: var(--color-primary);
   color: #ffffff;
   transform: translateX(2px);
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.3);
+  box-shadow: var(--shadow-sm);
 }
 
 .detailsLink:focus-visible {
@@ -494,7 +494,7 @@
 
 .skeletonCover,
 .skeletonLine {
-  background: linear-gradient(90deg, #e8eff0 25%, #f4f8f8 50%, #e8eff0 75%);
+  background: linear-gradient(90deg, var(--color-input) 25%, var(--color-primary-light) 50%, var(--color-input) 75%);
   background-size: 200% 100%;
   animation: shimmer 1.2s linear infinite;
 }
