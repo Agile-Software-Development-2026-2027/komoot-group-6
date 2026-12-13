@@ -1,7 +1,4 @@
-import { CAI_TO_DIFFICULTY } from '../services/trailsService.js';
 
-// Empty selections mean all values.
-// The map API returns difficulty using CAI codes.
 export function filterMapTrails(
   collection,
   { activities = [], difficulties = [] } = {}
@@ -25,12 +22,9 @@ export function filterMapTrails(
       const activity =
         properties.trailType ?? properties.trail_type ?? null;
 
-      // Get the original difficulty value from the backend.
-      const rawDifficulty = properties.difficulty ?? null;
-
-      // Convert CAI difficulty to the frontend difficulty scale.
-      const difficulty =
-        CAI_TO_DIFFICULTY[rawDifficulty] ?? rawDifficulty;
+      // Preserve the original CAI difficulty from the backend.
+      // Missing and null values are treated as Not graded.
+      const difficulty = properties.difficulty ?? null;
 
       // Match activity and difficulty.
       // Both groups must match when both are selected.
