@@ -41,6 +41,13 @@ export function getUploadedTrails(authFetch) {
   return authFetch('/profile/uploaded-trails');
 }
 
+export function updateTrailTags(authFetch, id, tagsText) {
+  return authFetch(`/trails/${encodeURIComponent(id)}/tags`, {
+    method: 'PUT',
+    body: { tags: splitTags(tagsText) },
+  });
+}
+
 export function updateTrailVisibility(authFetch, id, isPublic) {
   return authFetch(`/trails/${encodeURIComponent(id)}/visibility`, {
     method: 'PATCH',

@@ -36,6 +36,8 @@ const upsert = vi.fn();
 const findUpload = vi.fn();
 const savedUpload = vi.fn();
 const update = vi.fn();
+const listUploads = vi.fn();
+const filterUploads = vi.fn();
 const upsertTrailTags = vi.fn();
 const rpc = vi.fn();
 const checkpointsInsert = vi.fn();
@@ -60,7 +62,8 @@ beforeEach(async () => {
   coversDir = await mkdtemp(join(tmpdir(), 'qomoot-trail-upload-'));
   vi.stubEnv('TRAIL_COVERS_DIR', coversDir);
   supabase.auth.getUser.mockResolvedValue({ data: { user: { id: USER_ID } }, error: null });
-  const lookup = { eq: vi.fn().mockReturnThis(), maybeSingle: findUpload };
+  filterUploads.mockReturnThis();
+  const lookup = { eq: filterUploads, maybeSingle: findUpload, order: listUploads };
   const checkpointsLookup = { eq: vi.fn().mockReturnThis(), limit: checkpointsExisting };
   supabaseAsUser.mockReturnValue({
     from: (table) => {
@@ -275,6 +278,52 @@ it('asks for the tags migration before writing a tagged trail', async () => {
   expect(res.status).toBe(503);
   expect(upsert).not.toHaveBeenCalled();
   expect(await readdir(coversDir)).toEqual([]);
+});
+
+it('lists the tags of uploaded trails on the private profile, including old uploads', async () => {
+  listUploads.mockResolvedValue({ data: [
+    { id: UPLOAD_ID, trail_tags: { tags: ['Weekend'] } },
+    { id: PUBLIC_ID, trail_tags: null },
+  ], error: null });
+
+  const res = await request(app).get('/api/profile/uploaded-trails')
+    .set('Authorization', 'Bearer trail-token');
+
+  expect(res.status).toBe(200);
+  expect(res.headers['cache-control']).toBe('no-store');
+  expect(res.body).toEqual([
+    { id: UPLOAD_ID, tags: ['Weekend'] },
+    { id: PUBLIC_ID, tags: [] },
+  ]);
+  expect(filterUploads).toHaveBeenCalledWith('created_by', USER_ID);
+});
+
+it('still lists uploaded trails while the tag migration is pending', async () => {
+  listUploads.mockResolvedValueOnce({ data: null, error: { code: 'PGRST200' } })
+    .mockResolvedValueOnce({ data: [{ id: UPLOAD_ID }], error: null });
+
+  const res = await request(app).get('/api/profile/uploaded-trails')
+    .set('Authorization', 'Bearer trail-token');
+
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual([{ id: UPLOAD_ID }]);
+});
+
+it('sets and clears tags only on a trail uploaded by the current user', async () => {
+  const edit = (id, tags) => request(app).put(`/api/trails/${id}/tags`)
+    .set('Authorization', 'Bearer trail-token').send({ tags });
+  findUpload.mockResolvedValueOnce({ data: { id: UPLOAD_ID }, error: null })
+    .mockResolvedValueOnce({ data: { id: UPLOAD_ID }, error: null });
+
+  expect((await edit(UPLOAD_ID, ['Acqua', 'Weekend'])).body).toEqual({ tags: ['Acqua', 'Weekend'] });
+  expect((await edit(UPLOAD_ID, [])).body).toEqual({ tags: [] });
+  expect((await edit(PUBLIC_ID, ['Other user'])).status).toBe(404);
+  expect(filterUploads).toHaveBeenCalledWith('created_by', USER_ID);
+  expect(filterUploads).toHaveBeenCalledWith('source', 'gpx');
+  expect(upsertTrailTags.mock.calls).toEqual([
+    [{ trail_id: UPLOAD_ID, tags: ['Acqua', 'Weekend'] }, { onConflict: 'trail_id' }],
+    [{ trail_id: UPLOAD_ID, tags: [] }, { onConflict: 'trail_id' }],
+  ]);
 });
 
 it('rejects invalid waypoints before staging a photo or inserting the trail', async () => {

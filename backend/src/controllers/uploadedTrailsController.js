@@ -8,7 +8,7 @@ import {
 } from '../services/checkpointsService.js';
 import { discardTrailCover, publishTrailCover, stageTrailCover } from '../services/trailCovers.js';
 import { getTrailById, isMissingColumn, toTrailFeature } from '../services/trailsService.js';
-import { parseUploadTrailTags } from '../utils/validateTrailTags.js';
+import { parseUploadTrailTags, validateTrailTags } from '../utils/validateTrailTags.js';
 import { parseWaypoints } from '../utils/validateWaypoints.js';
 
 const TRAIL_TYPES = ['hiking', 'alpine', 'via_ferrata', 'trail_running'];
@@ -211,13 +211,44 @@ export async function createUploadedTrail(req, res) {
 }
 
 export async function listUploadedTrails(req, res) {
-  const { data, error } = await supabaseAsUser(req.token).from('trails')
-    .select(UPLOAD_COLUMNS)
+  const db = supabaseAsUser(req.token);
+  const query = (columns) => db.from('trails')
+    .select(columns)
     .eq('created_by', req.user.id)
     .eq('source', 'gpx')
     .order('created_at', { ascending: false });
+  const { data, error } = await query(`${UPLOAD_COLUMNS}, trail_tags(tags)`);
+  res.set('Cache-Control', 'no-store');
+
+  if (error?.code === 'PGRST200') {
+    const uploads = await query(UPLOAD_COLUMNS);
+    if (uploads.error) throw uploads.error;
+    return res.json(uploads.data ?? []);
+  }
   if (error) throw error;
-  return res.set('Cache-Control', 'no-store').json(data ?? []);
+  return res.json((data ?? []).map(({ trail_tags, ...trail }) => ({
+    ...trail,
+    tags: trail_tags?.tags ?? [],
+  })));
+}
+
+export async function updateTrailTags(req, res) {
+  const { tags, error: validationError } = validateTrailTags(req.body?.tags);
+  if (validationError) return res.status(400).json({ error: validationError });
+
+  const db = supabaseAsUser(req.token);
+  const { id } = req.params;
+  const { data: trail, error: lookupError } = await findOwnedUpload(db, id, req.user.id, { checkTags: true });
+  if (lookupError?.code === 'PGRST200') {
+    return res.status(503).json({ error: TAGS_MIGRATION_MESSAGE });
+  }
+  if (lookupError) throw lookupError;
+  if (!trail) return res.status(404).json({ error: 'Trail not found' });
+
+  const { error } = await db.from('trail_tags')
+    .upsert({ trail_id: id, tags }, { onConflict: 'trail_id' });
+  if (error) throw error;
+  return res.json({ tags });
 }
 
 export async function changeTrailVisibility(req, res) {
