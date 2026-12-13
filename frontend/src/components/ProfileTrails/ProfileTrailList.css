@@ -78,6 +78,10 @@
   background: color-mix(in srgb, var(--profile-accent) 34%, transparent);
 }
 
+.trail-badge--expert {
+  background: color-mix(in srgb, var(--profile-accent) 50%, transparent);
+}
+
 /* From tablet up: a single row with fixed columns, numbers on the right */
 @media (min-width: 700px) {
   .trail-row {

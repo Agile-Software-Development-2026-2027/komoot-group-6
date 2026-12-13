@@ -16,7 +16,7 @@ import {
 import TrailPage from './TrailPage.jsx';
 
 vi.mock('../services/trailsService.js', async (importOriginal) => ({
-  ...(await importOriginal()), // keeps CAI_TO_DIFFICULTY
+  ...(await importOriginal()), // keeps the functions that are not mocked here
   getTrail: vi.fn(),
   getCompletedTrails: vi.fn(() => Promise.resolve([])),
   deleteTrailComment: vi.fn(),

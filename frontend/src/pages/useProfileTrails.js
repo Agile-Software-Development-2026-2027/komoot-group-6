@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { CAI_TO_DIFFICULTY, getCompletedTrails, getSavedTrails, getTrail } from '../services/trailsService.js';
+import { CAI_TO_DIFFICULTY } from '../config/difficulty.config.js';
+import { getCompletedTrails, getSavedTrails, getTrail } from '../services/trailsService.js';
 
 // The profile lists contain only the trail ids: here the details of each one are loaded.
 export async function resolveTrails(entries, dateKey, { authFetch, keepUnavailable = false } = {}) {

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
+import { DIFFICULTY_LABELS } from '../../config/difficulty.config.js';
 import { formatDate } from '../../utils/formatDate.js';
 import { formatDistance, formatElevation } from '../../utils/formatTrail.js';
-import { DIFFICULTY_LABELS } from '../NearbyPanel/difficulty.js';
 import './ProfileTrailList.css';
 
 // Small compass for the empty state: it takes the color of the surrounding text

@@ -1,5 +1,6 @@
 import { TRAIL_TIMES_SIZE } from '../config/leaderboard.config.js';
 import { ApiError, apiRequest } from './api.js';
+import { CAI_TO_DIFFICULTY } from '../config/difficulty.config.js';
 
 // Backend calls about trails.
 // An authenticated request includes the user's own private trails.
@@ -51,8 +52,9 @@ export function deleteTrailComment(authFetch, trailId, commentId) {
   });
 }
 
-// The backend uses the CAI scale (T, E, EE, EEA); cards and filters use easy / moderate / hard.
-export const CAI_TO_DIFFICULTY = { T: 'easy', E: 'moderate', EE: 'hard', EEA: 'hard' };
+// CAI grade -> level of the cards: it lives in config/difficulty.config.js.
+// Also exported from here for the files that still import it from the service (the map filter).
+export { CAI_TO_DIFFICULTY };
 
 function toLngLat(point) {
   const isValid = Array.isArray(point) && point.length >= 2 && point.slice(0, 2).every(Number.isFinite);
@@ -66,7 +68,7 @@ function toTrail(feature) {
   return {
     id: props.id ?? feature?.id,
     name: props.name,
-    // A level that is not in the table stays as it is
+    // CAI grade -> level of the cards (config/difficulty.config.js); a level that is not in the table stays as it is
     difficulty: CAI_TO_DIFFICULTY[props.difficulty] ?? props.difficulty ?? null,
     lengthM: props.lengthM,
     elevationGainM: props.ascentM,

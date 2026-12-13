@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NOTICE_MS } from '../../config/ui.config.js';
-import { CAI_TO_DIFFICULTY } from '../../services/trailsService.js';
+import { CAI_TO_DIFFICULTY, DIFFICULTY_LABELS } from '../../config/difficulty.config.js';
 import { createRecapImage } from '../../utils/recapCard.js';
 import {
   formatCompletedDate,
@@ -11,7 +11,6 @@ import {
   trailUrl,
 } from '../../utils/shareRecap.js';
 import { keepFocusInside } from '../../utils/keepFocusInside.js';
-import { DIFFICULTY_LABELS } from '../NearbyPanel/difficulty.js';
 import { ChatIcon, CloseIcon, CopyIcon, DownloadIcon, GlobeIcon, PostIcon, SendIcon, ShareIcon } from './shareIcons.jsx';
 import styles from './ShareHike.module.css';
 

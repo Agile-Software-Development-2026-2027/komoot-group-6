@@ -114,7 +114,8 @@
   display: inline-flex;
   align-items: center;
   height: 36px;
-  padding: 0 16px;
+  /* 12px: the 4 levels fit in one row from a 378px panel (window of 900px) */
+  padding: 0 12px;
   font-size: 0.85rem;
   font-weight: 600;
   border: 1px solid var(--color-border);
@@ -388,24 +389,15 @@
   color: var(--color-muted);
 }
 
-/* Colored difficulty dot, always next to the text */
+/* Colored difficulty dot, always next to the text: a small copy of the map marker
+   (white border, color from config/trailMarkers.config.js set by TrailCard) */
 .dot {
-  width: 9px;
-  height: 9px;
-  background: var(--color-muted);
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid #fff;
   border-radius: 50%;
-}
-
-.easy {
-  background: #2f9e44;
-}
-
-.moderate {
-  background: #e8a317;
-}
-
-.hard {
-  background: #d9480f;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
 }
 
 .away {

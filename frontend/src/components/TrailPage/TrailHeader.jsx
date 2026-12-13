@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { CAI_TO_DIFFICULTY } from '../../services/trailsService.js';
-import { DIFFICULTY_LABELS } from '../NearbyPanel/difficulty.js';
+import { CAI_TO_DIFFICULTY, DIFFICULTY_LABELS } from '../../config/difficulty.config.js';
 import styles from './TrailPage.module.css';
 
 // "trail_running" -> "Trail running"
@@ -18,7 +17,7 @@ function formatType(type) {
 export default function TrailHeader({ trail, children }) {
   const [failedImage, setFailedImage] = useState(null);
   const imageUrl = trail.imageUrl === failedImage ? null : trail.imageUrl;
-  // The backend uses the CAI scale (T, E, EE, EEA): the page shows Easy / Intermediate / Difficult
+  // The backend uses the CAI scale (T, E, EE, EEA): the page shows Easy / Intermediate / Difficult / Expert
   const difficulty = CAI_TO_DIFFICULTY[trail.difficulty];
 
   return (

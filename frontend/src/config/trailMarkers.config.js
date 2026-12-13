@@ -1,3 +1,5 @@
+import { DIFFICULTIES } from './difficulty.config.js';
+
 // Default look of the trail start points on the map: a round marker with the icon of the activity,
 // colored by the difficulty. Map and legend read colors and icons only from here,
 // so in the future a style chosen by the user can replace this one.
@@ -45,8 +47,14 @@ export const TRAIL_MARKER_STYLE = {
   },
 };
 
-// Names shown in the legend
-export const TRAIL_DIFFICULTY_NAMES = { T: 'Easy', E: 'Intermediate', EE: 'Difficult', EEA: 'Expert' };
+// Names shown in the legend: { T: 'Easy', E: 'Intermediate', EE: 'Difficult', EEA: 'Expert' }
+export const TRAIL_DIFFICULTY_NAMES = Object.fromEntries(DIFFICULTIES.map(({ cai, label }) => [cai, label]));
+
+// Marker colors by level ({ easy: '#0ca678', ... }): the dots of the trail cards match the map
+export const TRAIL_DIFFICULTY_COLORS = Object.fromEntries(
+  DIFFICULTIES.map(({ value, cai }) => [value, TRAIL_MARKER_STYLE.difficulty[cai]]),
+);
+
 export const TRAIL_ACTIVITY_NAMES = {
   hiking: 'Hiking',
   alpine: 'Alpine',
