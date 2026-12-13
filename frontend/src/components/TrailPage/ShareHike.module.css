@@ -83,7 +83,7 @@
   place-items: center;
   aspect-ratio: 4 / 5;
   overflow: hidden;
-  background: linear-gradient(135deg, var(--color-primary-light), color-mix(in srgb, var(--color-primary) 22%, white));
+  background: linear-gradient(135deg, var(--color-primary-light), color-mix(in srgb, var(--color-primary) 22%, var(--color-surface)));
   border-radius: 18px;
 }
 
@@ -224,8 +224,8 @@
 }
 
 .notice {
-  color: #1f6b3a;
-  background: #e3f3e8;
+  color: var(--color-success);
+  background: var(--color-success-bg);
 }
 
 .noticeError {
