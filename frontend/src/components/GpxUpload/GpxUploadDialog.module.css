@@ -7,7 +7,7 @@
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 18px;
-  box-shadow: 0 20px 56px rgb(20 41 43 / 0.28);
+  box-shadow: var(--shadow-lg);
 }
 
 .dialog[open] {
@@ -17,7 +17,7 @@
 }
 
 .dialog::backdrop {
-  background: rgb(20 41 43 / 0.52);
+  background: var(--color-backdrop);
 }
 
 .header,
