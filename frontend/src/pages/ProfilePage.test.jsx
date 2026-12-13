@@ -187,6 +187,71 @@ it('saves a visibility change for one uploaded trail', async () => {
   });
 });
 
+it('filters uploaded trails by tag and keeps their tags after changing visibility', async () => {
+  const uploads = [
+    { id: 'sila-loop', name: 'Sila Loop', tags: ['Sila', 'Weekend'], is_public: false },
+    { id: 'ridge', name: 'Ridge Walk', tags: ['weekend'], is_public: true },
+    { id: 'old', name: 'Old Walk', tags: [], is_public: false },
+  ];
+  const authFetch = vi.fn().mockResolvedValueOnce(uploads)
+    .mockResolvedValueOnce({ id: 'sila-loop', is_public: true });
+  useAuth.mockReturnValue({ user: fullUser, authFetch });
+  render(<ProfilePage />);
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Uploaded by you' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Weekend' }));
+  expect(screen.getByRole('link', { name: 'Sila Loop' })).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Ridge Walk' })).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'Old Walk' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Sila', exact: true }));
+  const toggle = screen.getByRole('switch', { name: 'Public visibility for Sila Loop' });
+  fireEvent.click(toggle);
+  await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'));
+  expect(screen.queryByRole('link', { name: 'Ridge Walk' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'All trails' }));
+  expect(screen.getByRole('link', { name: 'Old Walk' })).toBeTruthy();
+});
+
+it('adds and clears tags on an old upload and updates its folders', async () => {
+  const authFetch = vi.fn().mockResolvedValueOnce([{ id: 'old', name: 'Old Walk', tags: [] }])
+    .mockResolvedValueOnce({ tags: ['Weekend', 'Sila'] })
+    .mockResolvedValueOnce({ tags: ['Sila'] })
+    .mockResolvedValueOnce({ tags: [] });
+  useAuth.mockReturnValue({ user: fullUser, authFetch });
+  render(<ProfilePage />);
+
+  fireEvent.click(screen.getByRole('tab', { name: 'Uploaded by you' }));
+  const edit = async () => fireEvent.click(await screen.findByRole('button', { name: 'Edit tags for Old Walk' }));
+  const save = (value) => {
+    fireEvent.change(screen.getByLabelText('Tags'), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save tags' }));
+  };
+
+  await edit();
+  save('Weekend, Sila');
+  fireEvent.click(await screen.findByRole('button', { name: 'Weekend' }));
+  expect(authFetch).toHaveBeenLastCalledWith('/trails/old/tags', {
+    method: 'PUT', body: { tags: ['Weekend', 'Sila'] },
+  });
+
+  await edit();
+  expect(screen.getByLabelText('Tags').value).toBe('Weekend, Sila');
+  save('Sila');
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Weekend' })).toBeNull());
+  expect(screen.getByRole('button', { name: 'All trails' }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Sila' })).toBeTruthy();
+
+  await edit();
+  save('');
+  await waitFor(() => expect(screen.queryByRole('group', { name: 'Filter uploads by tag' })).toBeNull());
+  expect(authFetch).toHaveBeenLastCalledWith('/trails/old/tags', {
+    method: 'PUT', body: { tags: [] },
+  });
+  expect(screen.getByRole('link', { name: 'Old Walk' })).toBeTruthy();
+});
+
 it('shows an error when the lists cannot be loaded', async () => {
   getSavedTrails.mockRejectedValue(new Error('offline'));
 

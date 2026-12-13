@@ -9,24 +9,28 @@
   height: 44px;
   padding: 4px;
 
-  border: 1px solid #14532d;
+  border: 1px solid var(--color-primary);
   border-radius: 999px;
-  background-color: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(8px);
+  background-color: var(--color-surface);
+  color: var(--color-primary);
 
   font: inherit;
-  box-shadow: 0 4px 14px rgba(0, 50, 20, 0.18);
+  box-shadow: var(--shadow-md);
   cursor: pointer;
-  transition: box-shadow 0.18s ease, background-color 0.18s ease;
+  transition: box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+
+:global(:root[data-theme='dark']) .toggleButton {
+  border-color: var(--color-border);
+  color: var(--color-text);
 }
 
 .toggleButton:hover {
-  background-color: #f0fdf4;
-  box-shadow: 0 6px 18px rgba(0, 50, 20, 0.24);
+  background-color: var(--color-primary-light);
 }
 
 .toggleButton:focus-visible {
-  outline: 3px solid #22c55e;
+  outline: 3px solid var(--color-primary-hover);
   outline-offset: 2px;
 }
 
@@ -39,8 +43,8 @@
   height: calc(100% - 8px);
 
   border-radius: 999px;
-  background-color: #14532d;
-  box-shadow: 0 2px 6px rgba(20, 83, 45, 0.3);
+  background-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
@@ -58,7 +62,7 @@
   font-weight: 800;
   letter-spacing: 0.03em;
   line-height: 1;
-  color: #14532d;
+  color: inherit;
   transition: color 0.18s ease;
   user-select: none;
 }

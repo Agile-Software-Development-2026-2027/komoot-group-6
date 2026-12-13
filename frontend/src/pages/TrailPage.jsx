@@ -10,6 +10,7 @@ import TrailMap from '../components/TrailPage/TrailMap.jsx';
 import TrailShare from '../components/TrailPage/TrailShare.jsx';
 import TrailStart from '../components/TrailPage/TrailStart.jsx';
 import TrailStats from '../components/TrailPage/TrailStats.jsx';
+import TrailTimes from '../components/TrailPage/TrailTimes.jsx';
 import TrailWaypointsPanel from '../components/TrailPage/TrailWaypointsPanel.jsx';
 import { ChevronLeftIcon } from '../components/TrailPage/icons.jsx';
 import { useAuth } from '../context/useAuth.js';
@@ -237,7 +238,11 @@ function TrailContent({ id, onRetry }) {
         </aside>
       </div>
 
-      <TrailComments key={user?.id ?? 'guest'} trailId={trail.id} />
+            {/* Comments on the left, on the right who completed this trail and how long it took (logged-in users only) */}
+      <div className={styles.commentsRow}>
+        <TrailComments key={user?.id ?? 'guest'} trailId={trail.id} />
+        {isAuthenticated && <TrailTimes trailId={trail.id} />}
+      </div>
     </article>
   );
 }
